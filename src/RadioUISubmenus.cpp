@@ -40,7 +40,7 @@ void RadioUI::showBootScreen(const char* statusMsg) {
     _tft.unloadFont();
 }
 
-// WHAT: Draws the System Settings submenu (timezone selector & Wi-Fi portal reset).
+// WHAT: Draws the System Settings submenu (timezone, Wi-Fi portal, back, touch cal).
 // WHEN: Called when the user taps SETUP on the Main Screen or cycles the timezone.
 void RadioUI::drawSettingsScreen() {
     _tft.fillScreen(COL_BG);
@@ -62,9 +62,14 @@ void RadioUI::drawSettingsScreen() {
     _tft.setTextColor(TFT_ORANGE, COL_CARD, true);
     _tft.drawCentreString("LAUNCH WIFI PORTAL", 160, 125, 1);
 
-    _tft.fillRoundRect(10, 174, 300, 54, 6, TFT_DARKGREEN);
+    _tft.fillRoundRect(10, 174, 146, 54, 6, TFT_DARKGREEN);
     _tft.setTextColor(TFT_WHITE, TFT_DARKGREEN, true);
-    _tft.drawCentreString("< BACK", 160, 194, 1);
+    _tft.drawCentreString("< BACK", 83, 194, 1);
+
+    _tft.fillRoundRect(164, 174, 146, 54, 6, COL_BTN);
+    _tft.drawRoundRect(164, 174, 146, 54, 6, COL_ACCENT);
+    _tft.setTextColor(COL_ACCENT, COL_BTN, true);
+    _tft.drawCentreString("CALIBRATE", 237, 194, 1);
     _tft.unloadFont();
 }
 

@@ -16,6 +16,7 @@
 // WHAT: Paints the complete Main Screen layout from scratch.
 // WHEN: Called on boot and whenever returning from Settings or Favourites submenus.
 void RadioUI::drawMainScreen() {
+    _tft.setTextDatum(TL_DATUM);
     _tft.fillScreen(COL_BG);
     _lastMinute = -1;
     strcpy(_prevTimeStr, "     ");

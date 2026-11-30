@@ -6,6 +6,7 @@
 #include "RadioUI.h"
 #include "WiFiPortal.h"
 #include "RadioAudition.h"
+#include "TouchCal.h"
 
 #define I2S_DOUT                9
 #define I2S_BCLK                3
@@ -105,6 +106,17 @@ void setup() {
     ui.setBrightness(85);
     tft.init();
     tft.setRotation(3);
+    loadTouchCal(tft);
+
+    // Boot-hold failsafe: hold screen for 1s on power-up to force recalibration
+    uint16_t tx = 0, ty = 0;
+    if (tft.getTouch(&tx, &ty)) {
+    delay(1000);
+    if (tft.getTouch(&tx, &ty)) {
+        runTouchCalibration(tft);
+    }
+    }
+
     ui.showBootScreen("Initialising storage...");
     config.begin();
     RadioAudition::setPlaybackCallback(playActiveFavourite);
