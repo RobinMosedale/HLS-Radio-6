@@ -3,7 +3,10 @@
 
 #include <Arduino.h>
 #include "PortalAssets.h"
+#include "WebTftHtml.h"
 
+// DATA STRUCTURE: HTML_HEAD
+// Purpose: PROGMEM document header opening the HTML page and <style> block.
 const char HTML_HEAD[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -13,6 +16,8 @@ const char HTML_HEAD[] PROGMEM = R"rawliteral(
   <style>
 )rawliteral";
 
+// DATA STRUCTURE: HTML_MID_1
+// Purpose: PROGMEM top navigation bar (4 tabs) and Stations & Favourites pane.
 const char HTML_MID_1[] PROGMEM = R"rawliteral(
   </style>
 </head>
@@ -22,6 +27,7 @@ const char HTML_MID_1[] PROGMEM = R"rawliteral(
     <h1>Streaming Radio &mdash; HLS Control Portal</h1>
     <div class="tabs">
       <button class="tab active" data-tab="tabFavs" onclick="showTab('tabFavs',this)">Stations &amp; Favourites</button>
+      <button class="tab" data-tab="tabTft" onclick="showTab('tabTft',this);pollTft()">Radio Display</button>
       <button class="tab" data-tab="tabWifi" onclick="showTab('tabWifi',this)">Wi-Fi Manager</button>
       <button class="tab" data-tab="tabBackup" onclick="showTab('tabBackup',this)">Backup &amp; Restore</button>
     </div>
@@ -77,7 +83,7 @@ const char HTML_MID_1[] PROGMEM = R"rawliteral(
             All 15 favourite slots are full. Delete a preset on the right to enable appending.
           </div>
           <div class="row">
-            <button id="btnRbAppend" class="btn btn-green btn-inline" style="flex:1;" onclick="commitRbPreview()">&#43; Append to Favourites &amp; Resume</button>
+            <button id="btnRbAppend" class="btn btn-green btn-inline" style="flex:1;" onclick="commitRbPreview()">+ Append to Favourites &amp; Resume</button>
             <button class="btn btn-orange btn-inline" style="flex:1;" onclick="stopRbPreview()">&#9632; Stop &amp; Resume</button>
           </div>
         </div>
@@ -98,6 +104,8 @@ const char HTML_MID_1[] PROGMEM = R"rawliteral(
         <select name="slot">
 )rawliteral";
 
+// DATA STRUCTURE: HTML_MID_2
+// Purpose: PROGMEM bridge between Wi-Fi slot selector and scanned SSID dropdown.
 const char HTML_MID_2[] PROGMEM = R"rawliteral(
         </select>
         <label>Step 2: Pick Scanned Network or Type SSID Below</label>
@@ -105,6 +113,8 @@ const char HTML_MID_2[] PROGMEM = R"rawliteral(
           <option value="">-- Choose detected Wi-Fi --</option>
 )rawliteral";
 
+// DATA STRUCTURE: HTML_MID_3
+// Purpose: PROGMEM Wi-Fi credential form inputs and saved credentials table header.
 const char HTML_MID_3[] PROGMEM = R"rawliteral(
         </select>
         <button type="button" class="btn btn-slate" onclick="location.href='/rescan'">Rescan Nearby Wi-Fi Networks</button>
@@ -123,6 +133,8 @@ const char HTML_MID_3[] PROGMEM = R"rawliteral(
       <table>
 )rawliteral";
 
+// DATA STRUCTURE: HTML_FOOT
+// Purpose: PROGMEM Backup & Restore tab pane closing the main wrapper container.
 const char HTML_FOOT[] PROGMEM = R"rawliteral(
       </table>
     </div>

@@ -1,0 +1,89 @@
+#pragma once
+#include <Arduino.h>
+
+// DATA STRUCTURE: WEB_TFT_PANE_HTML
+// Purpose: Responsive PROGMEM HTML/CSS/JS replica of the ILI9341 UI (without web VU bars).
+const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
+<style>
+.tft-deck{width:100%;max-width:820px;margin:0 auto;background:#080c14;border:2px solid #2b3a55;border-radius:14px;padding:clamp(12px,2.5vw,22px);color:#fff;box-sizing:border-box}
+.tft-top{display:flex;justify-content:space-between;align-items:center;background:#000;padding:10px 14px;border-radius:10px;border-bottom:1px solid #2b3a55;margin-bottom:12px}
+.tft-clk{font-size:clamp(26px,4vw,38px);font-weight:700;color:#00e5ff;letter-spacing:1px}
+.tft-ip{font-size:clamp(12px,1.8vw,15px);color:#b0bec5}
+.tft-card{background:#101828;border:1px solid #00aaff;border-radius:12px;padding:clamp(12px,2vw,18px);margin-bottom:12px}
+.tft-card.prev{border-color:#ff9800}
+.tft-meta-row{display:flex;justify-content:space-between;font-size:clamp(12px,1.8vw,15px);font-weight:700;color:#ffd54f}
+.tft-title{font-size:clamp(22px,3.5vw,32px);font-weight:700;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tft-sub{font-size:clamp(13px,2vw,16px);color:#29b6f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tft-ctrls{display:flex;flex-direction:column;gap:10px}
+.tft-sldr{background:#101828;border:1px solid #2b3a55;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:clamp(13px,1.8vw,15px);font-weight:700}
+.tft-sldr input{flex:1;height:28px;cursor:pointer;accent-color:#00e676}
+.tft-sldr.brt input{accent-color:#ffab00}
+.tft-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tft-btn{background:#1e2636;color:#fff;border:1px solid #00aaff;border-radius:10px;min-height:48px;padding:12px 6px;font-weight:700;font-size:clamp(13px,1.8vw,15px);cursor:pointer}
+.tft-btn.fav{border-color:#ff9800}.tft-btn.set{border-color:#00e676}
+.tft-drawer{margin-top:12px;background:#101828;border:1px solid #2b3a55;border-radius:10px;padding:12px;display:none}
+.tft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.tft-slot{background:#1e2636;border:1px solid #2b3a55;color:#fff;border-radius:8px;min-height:42px;padding:8px 10px;text-align:left;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tft-slot.act{background:#00aaff;color:#000;font-weight:700}
+</style>
+<div id="tabTft" class="pane">
+  <div class="tft-deck">
+    <div class="tft-top"><div id="tftClk" class="tft-clk">--:--</div><div id="tftNet" class="tft-ip">Syncing...</div></div>
+    <div id="tftCard" class="tft-card">
+      <div class="tft-meta-row"><span id="tftBadge">FAV 1 / 15</span><span id="tftTz">GMT/BST</span></div>
+      <div id="tftTitle" class="tft-title">Connecting...</div>
+      <div id="tftMeta" class="tft-sub">Waiting for /api/tft...</div>
+    </div>
+    <div class="tft-ctrls">
+      <div class="tft-sldr"><span>VOL</span><input id="tftVol" type="range" min="0" max="21" onchange="tftCmd('vol',this.value)" oninput="tftVolVal.textContent=this.value"><span id="tftVolVal" style="color:#ffd54f;min-width:26px;text-align:right">12</span></div>
+      <div class="tft-sldr brt"><span>BRT</span><input id="tftBrt" type="range" min="10" max="100" onchange="tftCmd('brt',this.value)" oninput="tftBrtVal.textContent=this.value+'%'"><span id="tftBrtVal" style="color:#ffab00;min-width:40px;text-align:right">85%</span></div>
+      <div class="tft-btns">
+        <button class="tft-btn" onclick="tftCmd('prev',0)">PREV</button>
+        <button class="tft-btn" onclick="tftCmd('next',0)">NEXT</button>
+        <button class="tft-btn fav" onclick="toggleTftDrawer('tftFavDrawer')">FAVS</button>
+        <button class="tft-btn set" onclick="toggleTftDrawer('tftSetDrawer')">SETUP</button>
+      </div>
+    </div>
+    <div id="tftFavDrawer" class="tft-drawer"><div style="font-size:13px;color:#ffd54f;font-weight:700;margin-bottom:8px">TAP PRESET TO TUNE (1&ndash;15)</div><div id="tftFavGrid" class="tft-grid"></div></div>
+    <div id="tftSetDrawer" class="tft-drawer">
+      <button class="btn btn-slate" style="margin-bottom:8px" onclick="tftCmd('tz',0)">Cycle Timezone (<span id="tftTzBtn">GMT/BST</span>)</button>
+      <button class="btn" style="margin-bottom:8px;border:1px solid #00e5ff" onclick="alert('Tap the 4 corner targets on the radio screen.');tftCmd('cal',0)">Calibrate TFT Touch</button>
+      <button class="btn btn-orange" onclick="if(confirm('Reset Wi-Fi and launch setup beacon?'))tftCmd('beacon',0)">Launch Wi-Fi Beacon</button>
+    </div>
+  </div>
+</div>
+<script>
+let tftDrag=false;
+// WHAT: Toggles visibility of the FAVS or SETUP drawer below the virtual TFT deck.
+// WHEN: Called when the user clicks FAVS or SETUP on the Radio Display tab.
+// HOW:  Shows target drawer if hidden and collapses the sibling drawer.
+// WITH: id (DOM element ID of target drawer).
+function toggleTftDrawer(id){['tftFavDrawer','tftSetDrawer'].forEach(d=>{const e=document.getElementById(d);if(e)e.style.display=(d===id&&e.style.display!=='block')?'block':'none';});}
+
+// WHAT: Sends a control command (prev, next, fav, vol, brt, tz, cal, beacon) to the ESP32.
+// WHEN: Called on button click or slider release in the Radio Display tab.
+// HOW:  Posts URL-encoded cmd and val parameters to /api/tft and refreshes UI state.
+// WITH: c (command string), v (numeric value or 0).
+function tftCmd(c,v){fetch('/api/tft',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cmd='+c+'&val='+v}).then(pollTft);}
+
+// WHAT: Fetches live station, slider, timezone, and preset data from /api/tft.
+// WHEN: Called on page load, tab activation, and every 500 ms via setInterval.
+// HOW:  Updates clock, station card, sliders, and 15-slot preset grid from JSON.
+// WITH: No parameters.
+function pollTft(){
+  const d0=new Date(),clk=document.getElementById('tftClk');
+  if(clk)clk.textContent=String(d0.getHours()).padStart(2,'0')+':'+String(d0.getMinutes()).padStart(2,'0');
+  fetch('/api/tft').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(d=>{
+    document.getElementById('tftNet').textContent=d.ip+' ('+d.rssi+' dBm)';
+    document.getElementById('tftCard').className=d.prev?'tft-card prev':'tft-card';
+    document.getElementById('tftBadge').textContent=d.prev?'PREVIEW':('FAV '+d.slot+' / '+d.max);
+    document.getElementById('tftTz').textContent=d.tz;document.getElementById('tftTzBtn').textContent=d.tz;
+    document.getElementById('tftTitle').textContent=d.title;document.getElementById('tftMeta').textContent=d.meta;
+    if(!tftDrag){document.getElementById('tftVol').value=d.vol;document.getElementById('tftVolVal').textContent=d.vol;document.getElementById('tftBrt').value=d.brt;document.getElementById('tftBrtVal').textContent=d.brt+'%';}
+    document.getElementById('tftFavGrid').innerHTML=d.favs.map((n,i)=>`<button class="tft-slot ${(!d.prev&&i+1===d.slot)?'act':''}" onclick="tftCmd('fav',${i})">${i+1}. ${n||'---'}</button>`).join('');
+  }).catch(e=>{const m=document.getElementById('tftMeta');if(m)m.textContent='API wait: '+e.message;});
+}
+['tftVol','tftBrt'].forEach(id=>{const e=document.getElementById(id);if(e){e.onpointerdown=()=>tftDrag=true;e.onpointerup=()=>tftDrag=false;}});
+pollTft();setInterval(pollTft,500);
+</script>
+)rawliteral";

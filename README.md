@@ -2,50 +2,48 @@
 
 ![Front Touchscreen UI](TouchScreen.jpg)
 
-A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (16MB Flash + 8MB OPI PSRAM), pairing a **PCM5102A** I2S stereo DAC with a 2.8" **ILI9341** (320×240) **XPT2046** resistive touchscreen display.
+A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (16MB Flash + 8MB OPI PSRAM), combining a **PCM5102A** I2S stereo DAC with a 2.8" **ILI9341** (320×240) **XPT2046** resistive touchscreen.
 
 ---
 
 ## Core Acknowledgements & Upstream Libraries
-* **Audio & HLS Engine:** Built upon Wolle's (`schreibfaul1`) **https://github.com/schreibfaul1/ESP32-MiniWebRadio** architecture and **(https://github.com/schreibfaul1/ESP32-audioI2S)** library for native BBC HLS `.m3u8` playlist parsing, circular PSRAM segment buffering, and I2S audio decoding.
-* **Display & Touch Graphics:** Powered by Bodmer's ** https://github.com/Bodmer/TFT_eSPI** driving the ILI9341 SPI display with smooth anti-aliased fonts and native XPT2046 touch handling.
+* **Audio & HLS Engine:** Built on Wolle's (`schreibfaul1`) **https://github.com/schreibfaul1/ESP32-MiniWebRadio** and **(https://github.com/schreibfaul1/ESP32-audioI2S)** libraries for native BBC HLS `.m3u8` playlist parsing, circular PSRAM buffering, and I2S decoding.
+* **Display & Touch Graphics:** Powered by Bodmer's **https://github.com/Bodmer/TFT_eSPI** driving the ILI9341 SPI display with smooth fonts and XPT2046 touch handling.
 * **Live Stream Sources:**
-  * **BBC HLS Streams:** Dynamically fetched and cached in PSRAM from **https://gist.github.com/bpsib/67089b959e4fa898af69fea59ad74bc3** so URLs stay current when BBC CDN paths change.
+  * **BBC HLS Streams:** Dynamically fetched and cached in PSRAM from **https://gist.github.com/bpsib/67089b959e4fa898af69fea59ad74bc3**.
   * **Global Stations (Version 2+):** Powered by **https://www.radio-browser.info/** with multi-mirror failover.
 
 ---
 
 ## Version 1 (`master` / `version-1`) — BBC HLS Internet Radio
-> **Focused on rock-solid BBC HLS live streaming, zero-SD-card reliability, blind first-boot setup, and full standalone + web control.**
+> **Focused on rock-solid BBC HLS streaming, zero-SD reliability, blind first-boot setup, and dual standalone/web control.**
 
-* **Hardware Platform:** ESP32-S3 N16R8 (16MB DIO Flash, 8MB OPI PSRAM), PCM5102A I2S DAC, and 320×240 ILI9341 + XPT2046 SPI touchscreen.
-* **SD-Card-Free NVRAM Storage:** Eliminates mechanical and filesystem failures from temperamental SD cards by storing up to 10 favourite presets, 10 Wi-Fi network credentials, volume level, and timezone settings directly in ESP32 NVS flash.
-* **Dropout & Network Resilience:** Continuous stream-health watchdog detects stalled HLS chunks or EOF drops and automatically reconnects with controlled backoff, backed by multi-slot Wi-Fi failover across 10 saved networks.
-* **Blind First-Boot Setup Beacon:** On first boot with empty NVRAM, automatically starts an open SoftAP hotspot (`BBC-Radio-Setup`) and displays setup instructions and its IP address directly on the TFT screen for phone/PC configuration.
-* **Standalone TFT Touchscreen Interface:**
-  * **NTP Clock & POSIX Timezones:** Variable-width `HH:MM` digital clock synced via SNTP with automatic Daylight Saving Time (DST) rules selectable on-screen, alongside live IP address and 4-bar Wi-Fi RSSI indicator.
-  * **Station Card & Live Metadata:** Displays active preset badge (`FAV X / 10`), auto-sized station title, and real-time bitrate/stream metadata.
-  * **Direct Touch Controls & Stereo VU Meter:** Smooth horizontal touch sliders for Volume (`VOL`) and Screen Brightness (`BRT`), `PREV` / `NEXT` / `FAVS` / `SETUP` navigation buttons, a 10-slot visual preset grid, and a real-time stereo `L`/`R` vertical VU meter.
-* **Responsive Web Management Portal:**
-  * **Live BBC Gist Picker & Favourites Manager:** Search/filter all live BBC national and regional streams, assign to slots 1–10, reorder (`↑` / `↓`), or delete with automatic slot compaction.
-  * **Wi-Fi Manager & JSON Backup/Restore:** Scan nearby networks, manage 10 Wi-Fi slots, and download or upload a complete `.json` configuration backup.
+* **Hardware Platform:** ESP32-S3 N16R8 (16MB Flash, 8MB PSRAM), PCM5102A I2S DAC, and 320×240 ILI9341 + XPT2046 touchscreen.
+* **SD-Card-Free NVRAM Storage:** Stores up to 10 favourite presets, 10 Wi-Fi credentials, volume, and timezones directly in NVS flash.
+* **Dropout & Network Resilience:** Automatic stream-health watchdog reconnects on stalled chunks or drops, backed by 10-slot Wi-Fi failover.
+* **Blind First-Boot Setup Beacon:** Automatically starts a `BBC-Radio-Setup` SoftAP hotspot and displays setup instructions on the TFT screen when NVRAM is empty.
+* **Standalone TFT Touchscreen Interface:** Features an SNTP/NTP digital clock with DST rules, active station/bitrate metadata, touch sliders for volume and brightness, navigation buttons, a 10-slot preset grid, and a real-time stereo VU meter.
+* **Responsive Web Management Portal:** Allows searching/managing BBC streams, reordering or deleting slots, scanning Wi-Fi networks, and performing JSON configuration backups.
 
 ![Web Interface](WebInterface.jpg)
 
 ---
 
-## Version 2 (`version-2` / `dev`) — Full BBC HLS + Global Community Radio Browser
-> **Retains all Version 1 capabilities while adding global station discovery via [radio-browser.info](https://radio-browser.info) and a non-destructive Audition, Append & Resume workflow.**
+## Version 2 (`version-2` / `dev-2`) — Global Community Radio, Touch Calibration & Web Display Replica
+> **Expands Version 1 capabilities to 15 preset slots, global station discovery via [radio-browser.info](https://radio-browser.info), NVRAM XPT2046 touch calibration, and a responsive browser replica of the ILI9341 screen.**
 
-* **Global Community Radio Browser:** Inspired by Wolle's progressive category browsing in **https://github.com/schreibfaul1/ESP32-MiniWebRadio**, the web portal queries `radio-browser.info` directly with automatic mirror failover (`de2` / `fi1` / `de1`), showing codec and bitrate tags (e.g., `[MP3 128k]`, `[AAC 96k]`) across:
-  * **By Country** (alphabetical A–Z with ISO country codes and station counts)
-  * **By Genre / Tag**, **By Language**, and **By Codec** (MP3, AAC, AAC+, OGG, FLAC)
-  * **Top Voted**, **Most Clicked**, and **Free-Text Station Name Search**
+* **Expanded 15-Slot Favourites & Paged TFT Grid:** Supports up to 15 NVRAM presets (`FAV 1 / 15`) displayed via a paged (`1–10` / `11–15`) 2×5 grid on the ILI9341.
+* **4-Corner XPT2046 Touch Calibration (`TouchCal`):**
+  * **NVRAM Persistence:** Saves the 5-integer `TFT_eSPI::calibrateTouch()` matrix in NVS flash for automatic boot-time restoration.
+  * **Three Calibration Triggers:** Launch via the on-screen **SETUP → CALIBRATE** button, the web portal's **Radio Display → SETUP → Calibrate TFT Touch** option, or by holding the screen for 1 second during power-on.
+* **Responsive Web Radio Display Replica (`Radio Display` Tab):**
+  * **Mobile & Desktop Scaling:** Fluidly mirrors the dark-slate ILI9341 interface (clock, IP/RSSI, station card, sliders, navigation buttons, and 15-slot drawer) across phones and PCs.
+  * **Thread-Safe Deferred Execution:** Safely decouples `/api/tft` web control requests from real-time audio and display loops.
+* **Global Community Radio Browser:** Queries `radio-browser.info` with mirror failover (`de2` / `fi1` / `de1`) and codec/bitrate tags (`[MP3 128k]`, `[AAC 96k]`) filtered by Country, Genre/Tag, Language, Codec, Top Voted, Most Clicked, or Name Search.
 * **Temporary Audition & Resume State Machine:**
-  * **Play Preview:** Temporarily tunes the radio to any discovered station without modifying saved NVRAM presets, switching the TFT station card to a highlighted **`PREVIEW`** badge with the auditioned station's title and live metadata.
-  * **Append to Favourites & Resume:** Appends the auditioned station into the next empty NVRAM slot and immediately resumes the interrupted station. Includes full-slot protection that disables appending and displays a warning banner when all 10 slots are occupied.
-  * **Stop & Resume:** Cancels the preview from either the web portal or TFT `PREV`/`NEXT` buttons and seamlessly returns to the interrupted favourite station.
-* **Thread-Safe Deferred Stream Tuning:** Decouples HTTP web-portal tune requests from the real-time `ESP32-audioI2S` loop and extends initial connection grace windows for slow-starting HTTPS streams.
+  * **Play Preview:** Auditions any discovered station without overwriting saved NVRAM presets, showing a highlighted **`PREVIEW`** badge on both the TFT and Web Radio Display.
+  * **Append to Favourites & Resume:** Saves the auditioned station into the next open NVRAM slot and resumes playback (includes full-slot protection warnings when all 15 slots are full).
+  * **Stop & Resume:** Cancels previews via web controls or TFT `PREV`/`NEXT` buttons to return to the active favourite.
 
 ---
 
@@ -55,7 +53,7 @@ A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (1
 * **Microcontroller:** `ESP32-S3-DevKitC-1-N16R8` (16MB Flash, 8MB OPI PSRAM)
 * **Display & Touch:** 2.8" SPI TFT LCD (`MSP2807` / `F22801-A0`, 320×240, ILI9341 driver + XPT2046 resistive touch controller)
 * **Audio DAC:** `GY-PCM5102` (PCM5102A I2S Stereo DAC with 3.5 mm line/headphone jack)
-* **Storage:** SD-card-free design (all settings, Wi-Fi profiles, and presets are stored in ESP32 NVS flash)
+* **Storage:** SD-card-free design (all settings, touch calibration data, Wi-Fi profiles, and presets are stored in ESP32 NVS flash)
 
 ### I2S Audio DAC Connections (`ESP32-S3` → `PCM5102A`)
 

@@ -3,8 +3,12 @@
 #include <WiFi.h>
 #include "BbcSearch.h"
 #include "RadioBrowser.h"
+#include "WebTftApi.h"
 
 // WHAT: Renders the SoftAP hotspot name and IP address on the ILI9341 during setup mode.
+// WHEN: Called by connectOrStartBeacon() when no saved Wi-Fi networks connect.
+// HOW:  Clears the TFT and draws SSID, open-security note, and portal URL.
+// WITH: apName (SoftAP SSID string), ip (SoftAP local IPAddress).
 void WiFiPortal::displayBeaconScreen(const char* apName, const IPAddress& ip) {
     _tft.fillScreen(TFT_BLACK);
     _tft.fillRect(0, 0, 320, 32, TFT_MAROON);
@@ -34,7 +38,10 @@ void WiFiPortal::displayBeaconScreen(const char* apName, const IPAddress& ip) {
     _tft.printf("http://%s", ip.toString().c_str());
 }
 
-// WHAT: Assembles the full responsive 3-tab HTML management dashboard.
+// WHAT: Assembles the complete 4-tab HTML management and virtual display dashboard.
+// WHEN: Called on HTTP GET "/" requests in setupRoutes().
+// HOW:  Concatenates PROGMEM HTML chunks, dynamic Wi-Fi slot rows, and TFT replica pane.
+// WITH: Returns assembled HTML String.
 String WiFiPortal::buildHtmlPage() {
     String html = HTML_HEAD;
     html += PORTAL_CSS;
@@ -59,16 +66,22 @@ String WiFiPortal::buildHtmlPage() {
         html += "</td></tr>";
     }
     html += HTML_FOOT;
+    html += WEB_TFT_PANE_HTML;
     html += PORTAL_JS;
     html += PORTAL_RB_JS;
     html += "</body></html>";
     return html;
 }
 
-// WHAT: Binds all HTTP GET/POST endpoints and file-upload callbacks on _server.
+// WHAT: Binds all HTTP GET/POST endpoints, search APIs, and TFT replica routes on _server.
+// WHEN: Called once by startWebServer() after STA Wi-Fi connects.
+// HOW:  Registers modular route groups and inline form/backup upload handlers.
+// WITH: Uses internal _server and _cfg members.
 void WiFiPortal::setupRoutes() {
     BbcSearch::registerRoutes(_server, _cfg);
     RadioBrowser::registerRoutes(_server, _cfg);
+    WebTftApi::registerRoutes(_server, _cfg);
+
     _server.on("/", HTTP_GET, [this]() { _server.send(200, "text/html", buildHtmlPage()); });
     _server.on("/rescan", HTTP_GET, [this]() {
         scanNetworks();
@@ -126,7 +139,10 @@ void WiFiPortal::setupRoutes() {
     });
 }
 
-// WHAT: Starts the HTTP portal on your local network once STA Wi-Fi connects.
+// WHAT: Scans local Wi-Fi networks, registers routes, and starts the HTTP server.
+// WHEN: Called once in connectOrStartBeacon() after STA connection succeeds.
+// HOW:  Calls scanNetworks(), setupRoutes(), and _server.begin().
+// WITH: Uses internal _server member.
 void WiFiPortal::startWebServer() {
     scanNetworks();
     setupRoutes();
@@ -134,7 +150,10 @@ void WiFiPortal::startWebServer() {
     Serial.printf("[PORTAL] Web UI active at http://%s\n", WiFi.localIP().toString().c_str());
 }
 
-// WHAT: Services incoming HTTP web requests inside loop().
+// WHAT: Processes pending HTTP client requests on each loop iteration.
+// WHEN: Called continuously inside loop() in main.cpp.
+// HOW:  Delegates to WebServer::handleClient().
+// WITH: Uses internal _server member.
 void WiFiPortal::handleClient() {
     _server.handleClient();
 }

@@ -44,6 +44,10 @@ public:
     void setStreamMetadata(const char* meta);
     void setBrightness(uint8_t pct);
     uint8_t getBrightness() const { return _brightness; }
+    uint8_t getVuLeft() const { return _vuL; }
+    uint8_t getVuRight() const { return _vuR; }
+    const String& getMetaText() const { return _metaText; }
+    TFT_eSPI& getTft() { return _tft; }
     UiAction handleTouch();
 
 private:
