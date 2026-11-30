@@ -29,7 +29,7 @@ A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (1
 
 ---
 
-## Version 2 (`version-2` / `dev-2`) — Global Community Radio, Touch Calibration & Web Display Replica
+## Version 2 (`version-2` / `dev-2`) — Global Community Radio
 > **Expands Version 1 capabilities to 15 preset slots, global station discovery via [radio-browser.info](https://radio-browser.info), NVRAM XPT2046 touch calibration, and a responsive browser replica of the ILI9341 screen.**
 
 * **Expanded 15-Slot Favourites & Paged TFT Grid:** Supports up to 15 NVRAM presets (`FAV 1 / 15`) displayed via a paged (`1–10` / `11–15`) 2×5 grid on the ILI9341.
@@ -46,6 +46,8 @@ A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (1
   * **Stop & Resume:** Cancels previews via web controls or TFT `PREV`/`NEXT` buttons to return to the active favourite.
 
 ---
+## Version 3 (`version-3` / `dev-3`) — Global Community Radio, Touch Calibration & Web Display Replica
+> **ILI9341 Touch screen calibration added. Web pages added to mirror ILI9341 displays as well as maintenance
 
 ## Hardware & Wiring
 
