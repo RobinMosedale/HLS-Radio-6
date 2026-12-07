@@ -29,26 +29,25 @@ A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (1
 
 ---
 
-## Version 2 (`version-2` / `dev-2`) — Global Community Radio
-> **Expands Version 1 capabilities to 15 preset slots, global station discovery via [radio-browser.info](https://radio-browser.info), NVRAM XPT2046 touch calibration, and a responsive browser replica of the ILI9341 screen.**
+## Version 2 ( version-2 / dev-2 ) — Global Community Radio & 15-Slot Presets
 
-* **Expanded 15-Slot Favourites & Paged TFT Grid:** Supports up to 15 NVRAM presets (`FAV 1 / 15`) displayed via a paged (`1–10` / `11–15`) 2×5 grid on the ILI9341.
-* **4-Corner XPT2046 Touch Calibration (`TouchCal`):**
-  * **NVRAM Persistence:** Saves the 5-integer `TFT_eSPI::calibrateTouch()` matrix in NVS flash for automatic boot-time restoration.
-  * **Three Calibration Triggers:** Launch via the on-screen **SETUP → CALIBRATE** button, the web portal's **Radio Display → SETUP → Calibrate TFT Touch** option, or by holding the screen for 1 second during power-on.
-* **Responsive Web Radio Display Replica (`Radio Display` Tab):**
-  * **Mobile & Desktop Scaling:** Fluidly mirrors the dark-slate ILI9341 interface (clock, IP/RSSI, station card, sliders, navigation buttons, and 15-slot drawer) across phones and PCs.
-  * **Thread-Safe Deferred Execution:** Safely decouples `/api/tft` web control requests from real-time audio and display loops.
-* **Global Community Radio Browser:** Queries `radio-browser.info` with mirror failover (`de2` / `fi1` / `de1`) and codec/bitrate tags (`[MP3 128k]`, `[AAC 96k]`) filtered by Country, Genre/Tag, Language, Codec, Top Voted, Most Clicked, or Name Search.
-* **Temporary Audition & Resume State Machine:**
-  * **Play Preview:** Auditions any discovered station without overwriting saved NVRAM presets, showing a highlighted **`PREVIEW`** badge on both the TFT and Web Radio Display.
-  * **Append to Favourites & Resume:** Saves the auditioned station into the next open NVRAM slot and resumes playback (includes full-slot protection warnings when all 15 slots are full).
-  * **Stop & Resume:** Cancels previews via web controls or TFT `PREV`/`NEXT` buttons to return to the active favourite.
+**Expands Version 1 to 15 NVRAM preset slots, global station discovery, and a non-destructive audition/preview workflow.**
+
+- **Expanded 15-Slot Favourites & Paged TFT Grid:** Supports up to 15 NVRAM presets displayed via a paged 2×5 grid on the ILI9341 touchscreen.
+- **Global Community Radio Browser:** Queries radio-browser.info with multi-mirror failover and codec/bitrate badges filtered by Country, Genre, Language, Codec, or Search.
+- **Temporary Audition & Resume State Machine:** Auditions discovered stations without overwriting saved NVRAM presets, with options to append to favourites or resume active playback.
 
 ---
-## Version 3 (`version-3` / `dev-3`) — Global Community Radio, Touch Calibration & Web Display Replica
-> **ILI9341 Touch screen calibration added. Web pages added to mirror ILI9341 displays as well as maintenance
+## Version 3 ( version-3 / dev-3 ) — Touch Calibration, Web Display Replica & Stream Stability
 
+**Adds persistent 4-corner XPT2046 touch calibration, a live browser mirror of the TFT screen, and isolated HLS vs. standard stream watchdogs.**
+
+- **4-Corner XPT2046 Touch Calibration (TouchCal):** Saves calibration matrices in NVS flash for automatic boot-time restoration via on-screen buttons, web controls, or a power-on gesture.
+- **Responsive Web Radio Display Replica:** Features a dark-slate browser mirror of the ILI9341 interface with thread-safe deferred execution and lazy-loaded station lists.
+- **Isolated Stream Watchdogs & Pinned Dependencies:** Separates HLS segment timeout recovery from continuous Icecast/Shoutcast streams and locks stable library revisions in `deps.ini`.
+
+
+---
 ## Hardware & Wiring
 
 ### Components
