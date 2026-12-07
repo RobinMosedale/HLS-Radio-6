@@ -17,7 +17,7 @@ const char HTML_HEAD[] PROGMEM = R"rawliteral(
 )rawliteral";
 
 // DATA STRUCTURE: HTML_MID_1
-// Purpose: PROGMEM top navigation bar (4 tabs) and Stations & Favourites pane.
+// Purpose: PROGMEM top navigation bar (Radio Display active by default) and Stations pane.
 const char HTML_MID_1[] PROGMEM = R"rawliteral(
   </style>
 </head>
@@ -26,14 +26,14 @@ const char HTML_MID_1[] PROGMEM = R"rawliteral(
   <div class="topbar">
     <h1>Streaming Radio &mdash; HLS Control Portal</h1>
     <div class="tabs">
-      <button class="tab active" data-tab="tabFavs" onclick="showTab('tabFavs',this)">Stations &amp; Favourites</button>
-      <button class="tab" data-tab="tabTft" onclick="showTab('tabTft',this);pollTft()">Radio Display</button>
+      <button class="tab active" data-tab="tabTft" onclick="showTab('tabTft',this)">Radio Display</button>
+      <button class="tab" data-tab="tabFavs" onclick="showTab('tabFavs',this)">Stations &amp; Favourites</button>
       <button class="tab" data-tab="tabWifi" onclick="showTab('tabWifi',this)">Wi-Fi Manager</button>
       <button class="tab" data-tab="tabBackup" onclick="showTab('tabBackup',this)">Backup &amp; Restore</button>
     </div>
   </div>
 
-  <div id="tabFavs" class="pane active">
+  <div id="tabFavs" class="pane">
     <div class="stack">
       <div class="card">
         <h2>Add BBC Station to Favourites</h2>
