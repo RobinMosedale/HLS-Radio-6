@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // DATA STRUCTURE: WEB_TFT_PANE_HTML
-// Purpose: Responsive PROGMEM HTML/CSS/JS replica of the ILI9341 UI (without web VU bars).
+// Purpose: Responsive PROGMEM HTML/CSS/JS replica of the ILI9341 UI (active default tab).
 const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
 <style>
 .tft-deck{width:100%;max-width:820px;margin:0 auto;background:#080c14;border:2px solid #2b3a55;border-radius:14px;padding:clamp(12px,2.5vw,22px);color:#fff;box-sizing:border-box}
@@ -26,7 +26,7 @@ const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
 .tft-slot{background:#1e2636;border:1px solid #2b3a55;color:#fff;border-radius:8px;min-height:42px;padding:8px 10px;text-align:left;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tft-slot.act{background:#00aaff;color:#000;font-weight:700}
 </style>
-<div id="tabTft" class="pane">
+<div id="tabTft" class="pane active">
   <div class="tft-deck">
     <div class="tft-top"><div id="tftClk" class="tft-clk">--:--</div><div id="tftNet" class="tft-ip">Syncing...</div></div>
     <div id="tftCard" class="tft-card">
@@ -64,13 +64,15 @@ function toggleTftDrawer(id){['tftFavDrawer','tftSetDrawer'].forEach(d=>{const e
 // WHEN: Called on button click or slider release in the Radio Display tab.
 // HOW:  Posts URL-encoded cmd and val parameters to /api/tft and refreshes UI state.
 // WITH: c (command string), v (numeric value or 0).
-function tftCmd(c,v){fetch('/api/tft',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cmd='+c+'&val='+v}).then(pollTft);}
+function tftCmd(c,v){fetch('/api/tft',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cmd='+c+'&val='+v}).then(()=>pollTft(true));}
 
 // WHAT: Fetches live station, slider, timezone, and preset data from /api/tft.
-// WHEN: Called on page load, tab activation, and every 500 ms via setInterval.
-// HOW:  Updates clock, station card, sliders, and 15-slot preset grid from JSON.
-// WITH: No parameters.
-function pollTft(){
+// WHEN: Called on page load, tab click, command completion, and every 3000 ms.
+// HOW:  Skips background polls when tab/window is hidden to keep HLS audio smooth.
+// WITH: force (true to bypass visibility check after user interaction).
+function pollTft(force){
+  const p=document.getElementById('tabTft');
+  if(!force&&(document.hidden||!p||!p.classList.contains('active')))return;
   const d0=new Date(),clk=document.getElementById('tftClk');
   if(clk)clk.textContent=String(d0.getHours()).padStart(2,'0')+':'+String(d0.getMinutes()).padStart(2,'0');
   fetch('/api/tft').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(d=>{
@@ -81,9 +83,9 @@ function pollTft(){
     document.getElementById('tftTitle').textContent=d.title;document.getElementById('tftMeta').textContent=d.meta;
     if(!tftDrag){document.getElementById('tftVol').value=d.vol;document.getElementById('tftVolVal').textContent=d.vol;document.getElementById('tftBrt').value=d.brt;document.getElementById('tftBrtVal').textContent=d.brt+'%';}
     document.getElementById('tftFavGrid').innerHTML=d.favs.map((n,i)=>`<button class="tft-slot ${(!d.prev&&i+1===d.slot)?'act':''}" onclick="tftCmd('fav',${i})">${i+1}. ${n||'---'}</button>`).join('');
-  }).catch(e=>{const m=document.getElementById('tftMeta');if(m)m.textContent='API wait: '+e.message;});
+  }).catch(()=>{});
 }
 ['tftVol','tftBrt'].forEach(id=>{const e=document.getElementById(id);if(e){e.onpointerdown=()=>tftDrag=true;e.onpointerup=()=>tftDrag=false;}});
-pollTft();setInterval(pollTft,500);
+pollTft(true);setInterval(()=>pollTft(false),3000);
 </script>
 )rawliteral";

@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include "PortalRbJs.h"
 
+// DATA STRUCTURE: PORTAL_CSS
+// Purpose: PROGMEM responsive dark-theme stylesheet for the 4-tab web portal.
 const char PORTAL_CSS[] PROGMEM = R"rawliteral(
   * { box-sizing: border-box; }
   body { font-family: Arial, sans-serif; background: #121212; color: #eee; margin: 0; padding: 16px; }
@@ -38,20 +40,39 @@ const char PORTAL_CSS[] PROGMEM = R"rawliteral(
   .del { color: #ff5252; text-decoration: none; font-weight: bold; padding: 4px 8px; border: 1px solid #5c2b2b; border-radius: 4px; background: transparent; cursor: pointer; }
 )rawliteral";
 
+// DATA STRUCTURE: PORTAL_JS
+// Purpose: PROGMEM tab controller (defaults to tabTft) and favourites/BBC Gist manager.
 const char PORTAL_JS[] PROGMEM = R"rawliteral(
 <script>
 let bbcList = [];
 let favsFull = false;
+let searchLoaded = false;
+
+// WHAT: Escapes HTML special characters in station names before rendering table rows.
+// WHEN: Called by renderBbc() and loadFavs().
+// HOW:  Replaces &, <, >, ", and ' with safe HTML entities.
+// WITH: s (raw station title string).
 function escHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+// WHAT: Switches the visible tab pane and triggers lazy data loading for the active tab.
+// WHEN: Called on page load (defaulting to tabTft) and whenever a tab button is clicked.
+// HOW:  Activates target pane/button and loads station lists only when tabFavs is opened.
+// WITH: id (target pane ID), btn (clicked button element).
 function showTab(id, btn) {
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
+  const pane = document.getElementById(id);
+  if (pane) pane.classList.add('active');
   if (btn) btn.classList.add('active');
-  localStorage.setItem('radioTab', id);
+  if (id === 'tabTft' && typeof pollTft === 'function') pollTft(true);
+  if (id === 'tabFavs' && !searchLoaded) {
+    searchLoaded = true;
+    loadFavs(); loadBbc(); onRbModeChange(); syncAuditionState();
+  }
 }
+
 function updateAppendAvailability() {
   const appBtn = document.getElementById('btnRbAppend');
   const banner = document.getElementById('rbFullBanner');
@@ -98,10 +119,9 @@ async function saveSelected() {
 }
 async function moveFav(slot, dir) { await fetch('/fav_move?slot=' + slot + '&dir=' + dir); loadFavs(); }
 async function clearFav(slot) { await fetch('/fav_clear?slot=' + slot); loadFavs(); }
+
 window.onload = () => {
-  const saved = localStorage.getItem('radioTab');
-  if (saved && document.getElementById(saved)) showTab(saved, document.querySelector(`.tab[data-tab="${saved}"]`));
-  loadFavs(); loadBbc(); onRbModeChange(); syncAuditionState();
+  showTab('tabTft', document.querySelector('.tab[data-tab="tabTft"]'));
 };
 </script>
 )rawliteral";
