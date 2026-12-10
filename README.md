@@ -6,6 +6,14 @@
 A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (16MB Flash + 8MB OPI PSRAM), combining a **PCM5102A** I2S stereo DAC with a 2.8" **ILI9341** (320×240) **XPT2046** resistive touchscreen.
 
 ---
+A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered for reliability and effortless station discovery without external storage cards.
+
+### Key Design Highlights
+
+- **Universal HLS & Standard Streaming (Including BBC Radio):** Decodes both segmented HTTP Live Streaming (`.m3u8` / AAC-LC) and continuous Shoutcast/Icecast streams (`MP3`, `AAC`, `OGG`, `FLAC`) via I2S DAC, unlocking full access to live BBC national, regional, and local radio alongside global broadcasters.
+- **Zero-SD-Card Architecture:** Eliminates fragile SD card readers and filesystem corruption by storing all 15 station presets, 10 Wi-Fi networks, volume, timezone, and touch calibration data directly in onboard NVRAM (NVS) flash, backed by full JSON export/import over Wi-Fi.
+- **Live Online Station Discovery & Non-Destructive Auditioning:** Queries live, up-to-date BBC HLS playlists and the global `radio-browser.info` directory directly from the built-in web portal—letting you search by country, genre, language, or codec, preview streams immediately without overwriting saved presets, and append favourites with one click.
+
 
 ## Core Acknowledgements & Upstream Libraries
 * **Audio & HLS Engine:** Built on Wolle's (`schreibfaul1`) **https://github.com/schreibfaul1/ESP32-MiniWebRadio** and **(https://github.com/schreibfaul1/ESP32-audioI2S)** libraries for native BBC HLS `.m3u8` playlist parsing, circular PSRAM buffering, and I2S decoding.
@@ -47,6 +55,15 @@ A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (1
 - **Responsive Web Radio Display Replica:** Features a dark-slate browser mirror of the ILI9341 interface with thread-safe deferred execution and lazy-loaded station lists.
 - **Isolated Stream Watchdogs & Pinned Dependencies:** Separates HLS segment timeout recovery from continuous Icecast/Shoutcast streams and locks stable library revisions in `deps.ini`.
 
+---
+
+## Version 3.1 (`version-3.1`) — Dual-Display Support (2.8" ILI9341 & 4.0" ST7796S)
+
+**Adds compile-time PlatformIO target switching and responsive 480×320 scaling while maintaining 100% identical hardware wiring across both displays.**
+
+- **Dual-Target PlatformIO Build (`platformio.ini`):** Switch cleanly between `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) from the VS Code status bar using shared `HSPI` pin definitions (`USE_HSPI_PORT=1`).
+- **Modular Screen Geometry (`DisplayLayout.h`):** Separates pixel coordinates and touch hit-zones into `DisplayLayout320.h` and `DisplayLayout480.h` alongside a dedicated stereo VU module (`RadioUIVu.cpp`), keeping every source file under 250 lines.
+- **Unified 13-Wire Harness & Per-Screen NVRAM Touch Calibration:** Uses the exact same ESP32-S3 GPIO wiring for both panels (with display `RESET` tied to ESP32 `EN` and `T_DO` isolated on `GPIO 2`), storing independent calibration matrices (`cal_320` / `cal_480`) in NVRAM.
 
 ---
 ## Hardware & Wiring

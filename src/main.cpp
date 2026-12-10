@@ -163,8 +163,8 @@ void setup() {
     delay(500);
     pinMode(TFT_BL, OUTPUT);
     ui.setBrightness(DEFAULT_BRT_PCT);
-    tft.init();
-    tft.setRotation(3);
+        tft.init();
+    tft.setRotation(TFT_ROTATION);
     loadTouchCal(tft);
 
     uint16_t tx = 0, ty = 0;

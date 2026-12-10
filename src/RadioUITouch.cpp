@@ -2,11 +2,11 @@
 #include "TouchCal.h"
 
 #define SLOTS_PER_PAGE   10
+#define ROWS_PER_COL     5
 #define TOUCH_DEBOUNCE   220
-#define SCREEN_W         320
-#define SCREEN_H         240
 #define LEGACY_MAX_Y     180
-#define HALF_SCREEN_X    160
+#define VOL_MAX_STEPS    21
+#define HIT_PAD_Y        2
 
 extern uint8_t g_favPage;
 
@@ -22,9 +22,9 @@ UiAction RadioUI::handleTouch() {
     _lastTouchMs = millis();
 
     if (!isTouchCalibrated()) {
-        touchX = SCREEN_W - touchX;
-        touchY = map(touchY, 0, LEGACY_MAX_Y, 0, SCREEN_H);
-        if (touchY > SCREEN_H) touchY = SCREEN_H;
+        touchX = UI_W - touchX;
+        touchY = map(touchY, 0, LEGACY_MAX_Y, 0, UI_H);
+        if (touchY > UI_H) touchY = UI_H;
     }
 
     if (_screen == SCREEN_MAIN) return handleMainTouch(touchX, touchY);
@@ -34,41 +34,43 @@ UiAction RadioUI::handleTouch() {
 
 // WHAT: Handles touches on Main Screen (VOL slider, BRT slider, and 4 nav buttons).
 // WHEN: Called by handleTouch() when _screen == SCREEN_MAIN.
-// HOW:  Maps horizontal drags on sliders and dispatches bottom button taps.
-// WITH: x, y (normalized 320x240 screen coordinates).
+// HOW:  Maps horizontal drags on TRACK_X..TRACK_X+TRACK_W and dispatches bottom buttons.
+// WITH: x, y (normalized screen coordinates).
 UiAction RadioUI::handleMainTouch(uint16_t x, uint16_t y) {
-    if (x > 274) return ACTION_NONE;
+    if (x > CTRL_MAX_X) return ACTION_NONE;
 
-    if (y >= 116 && y <= 149) {
-        int clampedX = constrain(x, 54, 222);
-        uint8_t newVol = map(clampedX, 54, 222, 0, 21);
+    int trackEnd = TRACK_X + TRACK_W;
+    if (y >= (VOL_Y - HIT_PAD_Y) && y <= (VOL_Y + SLIDER_H + HIT_PAD_Y)) {
+        int clampedX = constrain(x, TRACK_X, trackEnd);
+        uint8_t newVol = map(clampedX, TRACK_X, trackEnd, 0, VOL_MAX_STEPS);
         _cfg.setVolume(newVol);
         drawSliders();
         return ACTION_VOLUME_CHANGED;
     }
 
-    if (y >= 150 && y <= 184) {
-        int clampedX = constrain(x, 54, 222);
-        uint8_t newBrt = map(clampedX, 54, 222, BRT_MIN_PCT, BRT_MAX_PCT);
+    if (y >= (BRT_Y - HIT_PAD_Y) && y <= (BRT_Y + SLIDER_H + HIT_PAD_Y)) {
+        int clampedX = constrain(x, TRACK_X, trackEnd);
+        uint8_t newBrt = map(clampedX, TRACK_X, trackEnd, BRT_MIN_PCT, BRT_MAX_PCT);
         setBrightness(newBrt);
         drawSliders();
         return ACTION_NONE;
     }
 
-    if (y >= 186) {
-        if (x < 74) {
+    if (y >= (BTN_Y - HIT_PAD_Y)) {
+        int idx = (x - CTRL_X) / BTN_STEP;
+        if (idx <= 0) {
             int prev = _cfg.getNextValidFav(_cfg.getActiveFavIndex(), -1);
             _cfg.setActiveFavIndex(prev);
             _metaText = "Tuning...";
             drawStationCard();
             return ACTION_STATION_CHANGED;
-        } else if (x < 141) {
+        } else if (idx == 1) {
             int next = _cfg.getNextValidFav(_cfg.getActiveFavIndex(), 1);
             _cfg.setActiveFavIndex(next);
             _metaText = "Tuning...";
             drawStationCard();
             return ACTION_STATION_CHANGED;
-        } else if (x < 208) {
+        } else if (idx == 2) {
             g_favPage = _cfg.getActiveFavIndex() / SLOTS_PER_PAGE;
             _screen = SCREEN_FAV_PREVIEW;
             drawCurrentScreen();
@@ -85,16 +87,16 @@ UiAction RadioUI::handleMainTouch(uint16_t x, uint16_t y) {
 // WHAT: Handles touches in SETUP submenu (Timezone, Wi-Fi Beacon, Back, Calibrate).
 // WHEN: Called by handleTouch() when _screen == SCREEN_SETTINGS.
 // HOW:  Cycles timezone, starts AP beacon, returns home, or runs touch calibration.
-// WITH: x, y (normalized 320x240 screen coordinates).
+// WITH: x, y (normalized screen coordinates).
 UiAction RadioUI::handleSettingsTouch(uint16_t x, uint16_t y) {
-    if (y >= 38 && y <= 94) {
+    if (y >= SET_ROW1_Y && y <= (SET_ROW1_Y + SET_ROW_H)) {
         int nextTz = (_cfg.getTimezoneIndex() + 1) % _cfg.getTimezoneCount();
         _cfg.setTimezoneIndex(nextTz);
         drawSettingsScreen();
-    } else if (y >= 104 && y <= 160) {
+    } else if (y >= SET_ROW2_Y && y <= (SET_ROW2_Y + SET_ROW_H)) {
         return ACTION_START_WIFI_BEACON;
-    } else if (y >= 174) {
-        if (x >= HALF_SCREEN_X) {
+    } else if (y >= SUB_BOT_Y) {
+        if (x >= UI_HALF_W) {
             runTouchCalibration(_tft);
             drawSettingsScreen();
         } else {
@@ -108,12 +110,13 @@ UiAction RadioUI::handleSettingsTouch(uint16_t x, uint16_t y) {
 // WHAT: Handles station selection and paging in the Favourites grid.
 // WHEN: Called by handleTouch() when _screen == SCREEN_FAV_PREVIEW.
 // HOW:  Computes 2x5 grid slot index or toggles page / returns to Main Screen.
-// WITH: x, y (normalized 320x240 screen coordinates).
+// WITH: x, y (normalized screen coordinates).
 UiAction RadioUI::handleFavPreviewTouch(uint16_t x, uint16_t y) {
-    if (y >= 36 && y <= 166) {
-        int col = (x < HALF_SCREEN_X) ? 0 : 1;
-        int row = (y - 36) / 26;
-        int slotIdx = (g_favPage * SLOTS_PER_PAGE) + (col * 5) + row;
+    int gridEndY = FAV_GRID_Y + (ROWS_PER_COL * FAV_ROW_STEP);
+    if (y >= FAV_GRID_Y && y <= gridEndY) {
+        int col = (x < UI_HALF_W) ? 0 : 1;
+        int row = (y - FAV_GRID_Y) / FAV_ROW_STEP;
+        int slotIdx = (g_favPage * SLOTS_PER_PAGE) + (col * ROWS_PER_COL) + row;
         if (slotIdx >= 0 && slotIdx < MAX_FAVOURITES && strlen(_cfg.getFavourite(slotIdx).url) > 0) {
             _cfg.setActiveFavIndex(slotIdx);
             _metaText = "Tuning...";
@@ -121,8 +124,8 @@ UiAction RadioUI::handleFavPreviewTouch(uint16_t x, uint16_t y) {
             drawCurrentScreen();
             return ACTION_STATION_CHANGED;
         }
-    } else if (y >= 174) {
-        if (x >= HALF_SCREEN_X) {
+    } else if (y >= SUB_BOT_Y) {
+        if (x >= UI_HALF_W) {
             g_favPage = (g_favPage == 0) ? 1 : 0;
             drawFavPreviewScreen();
         } else {

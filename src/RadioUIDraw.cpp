@@ -8,13 +8,12 @@
 #define BADGE_BUF_LEN 24
 #define VAL_BUF_LEN   8
 #define CLOCK_SLOTS   5
-#define CLOCK_START_Y 1
-#define VU_COL_W      8
-#define VU_COL_H      88
-#define VU_BASE_Y     212
+#define VOL_MAX_STEPS 21
 
 // WHAT: Paints the complete Main Screen layout from scratch.
 // WHEN: Called on boot and whenever returning from Settings or Favourites submenus.
+// HOW:  Clears background and draws top bar, station card, sliders, buttons, and VU panel.
+// WITH: Uses DisplayLayout macros for 320x240 or 480x320 geometry.
 void RadioUI::drawMainScreen() {
     _tft.setTextDatum(TL_DATUM);
     _tft.fillScreen(COL_BG);
@@ -29,6 +28,8 @@ void RadioUI::drawMainScreen() {
 
 // WHAT: Draws a 4-bar mobile-style Wi-Fi signal strength indicator.
 // WHEN: Called by drawTopBar() and updateClockAndSignal().
+// HOW:  Maps RSSI thresholds into 0..4 active green bars against dark border bars.
+// WITH: x, y (top-left coordinates), rssi (Wi-Fi signal strength in dBm).
 void RadioUI::drawWifiBars(int x, int y, int rssi) {
     int bars = 0;
     if (WiFi.status() == WL_CONNECTED) {
@@ -46,8 +47,10 @@ void RadioUI::drawWifiBars(int x, int y, int rssi) {
 
 // WHAT: Draws HH:MM clock digits with exact per-glyph spacing so digits never clip.
 // WHEN: Called on full screen paint and incremental minute ticks.
+// HOW:  Compares each character against _prevTimeStr and redraws only changed slots.
+// WITH: forceRedraw (true to paint all 5 slots regardless of cache).
 void RadioUI::drawClockText(bool forceRedraw) {
-    const int slotX[CLOCK_SLOTS] = { 8, 29, 50, 60, 81 };
+    const int slotX[CLOCK_SLOTS] = { 10, 31, 52, 62, 83 };
     const int slotW[CLOCK_SLOTS] = { 21, 21, 10, 21, 21 };
     struct tm timeinfo;
     char timeBuf[CLOCK_STR_LEN] = "--:--";
@@ -57,72 +60,43 @@ void RadioUI::drawClockText(bool forceRedraw) {
     _tft.setTextColor(TFT_CYAN, TFT_BLACK, true);
     for (int i = 0; i < CLOCK_SLOTS; i++) {
         if (forceRedraw || timeBuf[i] != _prevTimeStr[i]) {
-            _tft.fillRect(slotX[i], 0, slotW[i], 35, TFT_BLACK);
+            _tft.fillRect(slotX[i], CLOCK_Y - 1, slotW[i], 35, TFT_BLACK);
             char glyph[GLYPH_BUF_LEN] = { timeBuf[i], '\0' };
-            _tft.drawString(glyph, slotX[i], CLOCK_START_Y);
+            _tft.drawString(glyph, slotX[i], CLOCK_Y);
             _prevTimeStr[i] = timeBuf[i];
         }
     }
     _tft.unloadFont();
 }
 
-// WHAT: Renders the 36px top status bar with HH:MM clock, IP, and Wi-Fi bars.
+// WHAT: Renders the top status bar with HH:MM clock, IP address, and Wi-Fi bars.
 // WHEN: Called once each time drawMainScreen() executes.
+// HOW:  Fills top bar across UI_W and draws clock, right-aligned IP, and RSSI bars.
+// WITH: Uses UI_W, TOPBAR_H, IP_RIGHT_X, and WIFI_BAR_X/Y macros.
 void RadioUI::drawTopBar() {
-    _tft.fillRect(0, 0, 320, 36, TFT_BLACK);
-    _tft.drawFastHLine(0, 36, 320, COL_BORDER);
+    _tft.fillRect(0, 0, UI_W, TOPBAR_H, TFT_BLACK);
+    _tft.drawFastHLine(0, TOPBAR_H, UI_W, COL_BORDER);
     drawClockText(true);
 
     _tft.loadFont(NotoSansBold15);
     _tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK, true);
     String ipStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "Offline";
-    _tft.drawRightString(ipStr, 282, 12, 1);
+    _tft.drawRightString(ipStr, IP_RIGHT_X, IP_Y, 1);
     _tft.unloadFont();
-    drawWifiBars(290, 10, WiFi.RSSI());
-}
-
-// WHAT: Draws the bottom-RHS stereo VU meter frame and L/R channel labels.
-// WHEN: Called once each time drawMainScreen() executes.
-void RadioUI::drawVuPanel() {
-    _tft.fillRoundRect(278, 118, 34, 116, 6, COL_CARD);
-    _tft.drawRoundRect(278, 118, 34, 116, 6, COL_BORDER);
-    _tft.loadFont(NotoSansBold15);
-    _tft.setTextColor(TFT_LIGHTGREY, COL_CARD, true);
-    _tft.drawCentreString("L", 288, 215, 1);
-    _tft.drawCentreString("R", 302, 215, 1);
-    _tft.unloadFont();
-    drawVuBars();
-}
-
-// WHAT: Renders vertical L/R stereo VU bars rising from bottom inside RHS panel.
-// WHEN: Called by drawVuPanel() and updateVuMeter() on new audio VU frames.
-void RadioUI::drawVuBars() {
-    for (int ch = 0; ch < 2; ch++) {
-        uint8_t lvl = (ch == 0) ? _vuL : _vuR;
-        int bx = (ch == 0) ? 284 : 298;
-        int fillH = map(lvl, 0, 255, 0, VU_COL_H);
-        int gH = min(fillH, 60);
-        int yH = (fillH > 60) ? min(fillH - 60, 18) : 0;
-        int rH = (fillH > 78) ? (fillH - 78) : 0;
-
-        if (fillH < VU_COL_H) {
-            _tft.fillRect(bx, VU_BASE_Y - VU_COL_H, VU_COL_W, VU_COL_H - fillH, TFT_BLACK);
-        }
-        if (gH > 0) _tft.fillRect(bx, VU_BASE_Y - gH, VU_COL_W, gH, TFT_GREEN);
-        if (yH > 0) _tft.fillRect(bx, VU_BASE_Y - 60 - yH, VU_COL_W, yH, TFT_YELLOW);
-        if (rH > 0) _tft.fillRect(bx, VU_BASE_Y - 78 - rH, VU_COL_W, rH, TFT_RED);
-    }
+    drawWifiBars(WIFI_BAR_X, WIFI_BAR_Y, WiFi.RSSI());
 }
 
 // WHAT: Draws central station card with 36px/26px auto-sized title and metadata.
 // WHEN: Called on screen load, station change, audition toggle, or metadata arrival.
+// HOW:  Renders card frame, FAV/PREVIEW badge, timezone, auto-fitted title, and metadata.
+// WITH: Uses CARD_* layout macros and RadioAudition/RadioConfig state.
 void RadioUI::drawStationCard() {
     bool isPreview = RadioAudition::isActive();
     int favIdx = _cfg.getActiveFavIndex();
     const FavStation& st = _cfg.getFavourite(favIdx);
 
-    _tft.fillRoundRect(8, 40, 304, 74, 8, COL_CARD);
-    _tft.drawRoundRect(8, 40, 304, 74, 8, isPreview ? TFT_ORANGE : COL_ACCENT);
+    _tft.fillRoundRect(CARD_X, CARD_Y, CARD_W, CARD_H, 8, COL_CARD);
+    _tft.drawRoundRect(CARD_X, CARD_Y, CARD_W, CARD_H, 8, isPreview ? TFT_ORANGE : COL_ACCENT);
 
     String title = isPreview
         ? String(RadioAudition::getState().name)
@@ -130,14 +104,14 @@ void RadioUI::drawStationCard() {
     _tft.loadFont(NotoSansBold36);
     _tft.setTextColor(TFT_WHITE, COL_CARD, true);
     if (_tft.textWidth(title) <= CARD_INNER_W) {
-        _tft.drawString(title, 16, 58);
+        _tft.drawString(title, CARD_PAD_X, CARD_TITLE_Y_36);
         _tft.unloadFont();
     } else {
         _tft.unloadFont();
         _tft.setTextFont(4);
         _tft.setTextSize(1);
         _tft.setTextColor(TFT_WHITE, COL_CARD, true);
-        _tft.drawString(fitTextToWidth(title, CARD_INNER_W), 16, 65);
+        _tft.drawString(fitTextToWidth(title, CARD_INNER_W), CARD_PAD_X, CARD_TITLE_Y_F4);
     }
 
     _tft.loadFont(NotoSansBold15);
@@ -145,65 +119,69 @@ void RadioUI::drawStationCard() {
     char badge[BADGE_BUF_LEN];
     if (isPreview) snprintf(badge, sizeof(badge), "PREVIEW");
     else snprintf(badge, sizeof(badge), "FAV %d / %d", favIdx + 1, MAX_FAVOURITES);
-    _tft.drawString(badge, 16, 45);
+    _tft.drawString(badge, CARD_PAD_X, CARD_BADGE_Y);
 
     _tft.setTextColor(TFT_LIGHTGREY, COL_CARD, true);
-    _tft.drawRightString(_cfg.getTimezoneLabel(), 302, 45, 1);
+    _tft.drawRightString(_cfg.getTimezoneLabel(), CARD_X + CARD_W - 10, CARD_BADGE_Y, 1);
 
     _tft.setTextColor(COL_ACCENT, COL_CARD, true);
-    _tft.drawString(fitTextToWidth(_metaText, CARD_INNER_W), 16, 95);
+    _tft.drawString(fitTextToWidth(_metaText, CARD_INNER_W), CARD_PAD_X, CARD_META_Y);
     _tft.unloadFont();
 }
 
-// WHAT: Draws both horizontal touch sliders (x=8..272) beside the vertical VU panel.
+// WHAT: Draws both horizontal touch sliders (VOL and BRT) beside the vertical VU panel.
 // WHEN: Called on Main Screen load and whenever either slider is touched.
+// HOW:  Draws rounded cards, progress bars, thumb circles, and numeric value labels.
+// WITH: Uses CTRL_*, VOL_Y, BRT_Y, TRACK_*, and KNOB_* macros.
 void RadioUI::drawSliders() {
     _tft.loadFont(NotoSansBold15);
     uint8_t vol = _cfg.getVolume();
-    _tft.fillRoundRect(8, 118, 264, 30, 6, COL_CARD);
-    _tft.drawRoundRect(8, 118, 264, 30, 6, COL_BORDER);
+    _tft.fillRoundRect(CTRL_X, VOL_Y, CTRL_W, SLIDER_H, 6, COL_CARD);
+    _tft.drawRoundRect(CTRL_X, VOL_Y, CTRL_W, SLIDER_H, 6, COL_BORDER);
     _tft.setTextColor(TFT_WHITE, COL_CARD, true);
-    _tft.drawString("VOL", 16, 126);
+    _tft.drawString("VOL", CTRL_X + 8, VOL_Y + SLIDER_LBL_Y_OFF);
 
-    int volW = map(vol, 0, 21, 0, 168);
-    _tft.fillRoundRect(54, 128, 168, 10, 4, TFT_BLACK);
-    if (volW > 0) _tft.fillRoundRect(54, 128, volW, 10, 4, TFT_GREEN);
-    _tft.fillCircle(54 + volW, 133, 7, TFT_WHITE);
+    int volW = map(vol, 0, VOL_MAX_STEPS, 0, TRACK_W);
+    _tft.fillRoundRect(TRACK_X, VOL_Y + TRACK_Y_OFF, TRACK_W, TRACK_H, 4, TFT_BLACK);
+    if (volW > 0) _tft.fillRoundRect(TRACK_X, VOL_Y + TRACK_Y_OFF, volW, TRACK_H, 4, TFT_GREEN);
+    _tft.fillCircle(TRACK_X + volW, VOL_Y + KNOB_Y_OFF, KNOB_R, TFT_WHITE);
 
     _tft.setTextColor(TFT_YELLOW, COL_CARD, true);
     char valBuf[VAL_BUF_LEN];
     snprintf(valBuf, sizeof(valBuf), "%2d", vol);
-    _tft.drawRightString(valBuf, 264, 126, 1);
+    _tft.drawRightString(valBuf, VAL_RIGHT_X, VOL_Y + SLIDER_LBL_Y_OFF, 1);
 
-    _tft.fillRoundRect(8, 152, 264, 30, 6, COL_CARD);
-    _tft.drawRoundRect(8, 152, 264, 30, 6, COL_BORDER);
+    _tft.fillRoundRect(CTRL_X, BRT_Y, CTRL_W, SLIDER_H, 6, COL_CARD);
+    _tft.drawRoundRect(CTRL_X, BRT_Y, CTRL_W, SLIDER_H, 6, COL_BORDER);
     _tft.setTextColor(TFT_WHITE, COL_CARD, true);
-    _tft.drawString("BRT", 16, 160);
+    _tft.drawString("BRT", CTRL_X + 8, BRT_Y + SLIDER_LBL_Y_OFF);
 
-    int brtW = map(_brightness, BRT_MIN_PCT, BRT_MAX_PCT, 0, 168);
-    _tft.fillRoundRect(54, 162, 168, 10, 4, TFT_BLACK);
-    if (brtW > 0) _tft.fillRoundRect(54, 162, brtW, 10, 4, COL_AMBER);
-    _tft.fillCircle(54 + brtW, 167, 7, TFT_WHITE);
+    int brtW = map(_brightness, BRT_MIN_PCT, BRT_MAX_PCT, 0, TRACK_W);
+    _tft.fillRoundRect(TRACK_X, BRT_Y + TRACK_Y_OFF, TRACK_W, TRACK_H, 4, TFT_BLACK);
+    if (brtW > 0) _tft.fillRoundRect(TRACK_X, BRT_Y + TRACK_Y_OFF, brtW, TRACK_H, 4, COL_AMBER);
+    _tft.fillCircle(TRACK_X + brtW, BRT_Y + KNOB_Y_OFF, KNOB_R, TFT_WHITE);
 
     _tft.setTextColor(COL_AMBER, COL_CARD, true);
     snprintf(valBuf, sizeof(valBuf), "%d%%", _brightness);
-    _tft.drawRightString(valBuf, 264, 160, 1);
+    _tft.drawRightString(valBuf, VAL_RIGHT_X, BRT_Y + SLIDER_LBL_Y_OFF, 1);
     _tft.unloadFont();
 }
 
-// WHAT: Renders the 4 bottom navigation buttons (x=8..272) beside the VU panel.
+// WHAT: Renders the 4 bottom navigation buttons (PREV, NEXT, FAVS, SETUP) beside VU panel.
 // WHEN: Called once each time drawMainScreen() executes.
+// HOW:  Loops across BTN_COUNT using CTRL_X, BTN_STEP, BTN_W, and BTN_H macros.
+// WITH: Uses DisplayLayout button macros.
 void RadioUI::drawMainButtons() {
     const char* labels[BTN_COUNT] = {"PREV", "NEXT", "FAVS", "SETUP"};
     uint16_t borders[BTN_COUNT] = {COL_ACCENT, COL_ACCENT, TFT_ORANGE, TFT_GREEN};
 
     _tft.loadFont(NotoSansBold15);
     for (int i = 0; i < BTN_COUNT; i++) {
-        int bx = 8 + (i * 67);
-        _tft.fillRoundRect(bx, 188, 63, 46, 6, COL_BTN);
-        _tft.drawRoundRect(bx, 188, 63, 46, 6, borders[i]);
+        int bx = CTRL_X + (i * BTN_STEP);
+        _tft.fillRoundRect(bx, BTN_Y, BTN_W, BTN_H, 6, COL_BTN);
+        _tft.drawRoundRect(bx, BTN_Y, BTN_W, BTN_H, 6, borders[i]);
         _tft.setTextColor(TFT_WHITE, COL_BTN, true);
-        _tft.drawCentreString(labels[i], bx + 31, 204, 1);
+        _tft.drawCentreString(labels[i], bx + (BTN_W / 2), BTN_TEXT_Y, 1);
     }
     _tft.unloadFont();
 }
