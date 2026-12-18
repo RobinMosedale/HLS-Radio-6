@@ -102,23 +102,23 @@ Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** display
 
 
 | TFT Pin (`J2`) | ESP32-S3 Pin | Notes |
-### TFT Touchscreen (2.8" ILI9341 or 4.0" ST7796S — Unified 13-Wire Harness)
+### TFT Touchscreen (2.8" ILI9341 or 4.0" ST7796S — Unified 12-Wire Harness)
 
-Both displays use the exact same 13-wire connection to the ESP32-S3-DevKitC-1-N16R8:
+Both displays use the exact same 12-wire connection to the ESP32-S3-DevKitC-1-N16R8. **Importantly, leave `SDO (MISO)` disconnected** on the 4.0" ST7796S so it does not hold the SPI MISO line and block XPT2046 touch reads on `GPIO 2`:
 
 | Display Header Pin | ESP32-S3 GPIO | Function / Notes |
 | :--- | :--- | :--- |
-| **VCC** | `3.3V` (or `5V` if board has 3.3V regulator) | Check `J1` regulator jumper on back of PCB |
-| **GND** | `GND` | Common ground |
-| **CS** | `GPIO 8` | `TFT_CS` display chip select |
-| **RESET** | `EN` (ESP32 Reset) | Tied to ESP32 hardware reset (`TFT_RST=-1`) |
-| **DC (RS)** | `GPIO 12` | `TFT_DC` data/command select |
-| **SDI (MOSI)** | `GPIO 18` | `TFT_MOSI` shared SPI data out |
-| **SCK** | `GPIO 17` | `TFT_SCLK` shared SPI clock |
-| **LED** | `GPIO 10` | `TFT_BL` PWM backlight brightness control |
-| **SDO (MISO)** | **Not Connected** | Leave disconnected so display `SDO` cannot block touch reads |
-| **T_CLK** | `GPIO 17` | Shared SPI clock |
-| **T_CS** | `GPIO 15` | `TOUCH_CS` XPT2046 chip select |
-| **T_DIN** | `GPIO 18` | Shared SPI data out |
-| **T_DO** | `GPIO 2` | `TFT_MISO` — only wire connected to `GPIO 2` |
-| **T_IRQ** | Not Connected | Software-polled by `TFT_eSPI` |
+| **1. VCC** | `3.3V` (or `5V` if board has 3.3V regulator) | Check `J1` regulator jumper on back of PCB |
+| **2. GND** | `GND` | Common ground |
+| **3. CS** | `GPIO 8` | `TFT_CS` display chip select |
+| **4. RESET** | `EN` (ESP32 Reset) | Tied to ESP32 hardware reset (`TFT_RST=-1`) |
+| **5. DC (RS)** | `GPIO 12` | `TFT_DC` data/command select |
+| **6. SDI (MOSI)** | `GPIO 18` | `TFT_MOSI` shared SPI data out |
+| **7. SCK** | `GPIO 17` | `TFT_SCLK` shared SPI clock |
+| **8. LED** | `GPIO 10` | `TFT_BL` PWM backlight brightness control |
+| **9. SDO (MISO)** | **Not Connected** | **MUST leave disconnected on ST7796S** (blocks touch MISO if connected) |
+| **10. T_CLK** | `GPIO 17` | Shared SPI clock |
+| **11. T_CS** | `GPIO 15` | `TOUCH_CS` XPT2046 chip select |
+| **12. T_DIN** | `GPIO 18` | Shared SPI data out |
+| **13. T_DO** | `GPIO 2` | `TFT_MISO` — only wire connected to `GPIO 2` |
+| **14. T_IRQ** | Not Connected | Unused (touch is software-polled by `TFT_eSPI`) |
