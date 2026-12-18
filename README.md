@@ -116,7 +116,7 @@ Both displays use the exact same 12-wire connection to the ESP32-S3-DevKitC-1-N1
 | **6. SDI (MOSI)** | `GPIO 18` | `TFT_MOSI` shared SPI data out |
 | **7. SCK** | `GPIO 17` | `TFT_SCLK` shared SPI clock |
 | **8. LED** | `GPIO 10` | `TFT_BL` PWM backlight brightness control |
-| **9. SDO (MISO)** | **Not Connected** | **MUST leave disconnected on ST7796S** (blocks touch MISO if connected) |
+| **9. SDO (MISO)** | **Not Connected** | Leave disconnected for both ILI9341 and ST7796S (prevents blocking touch MISO on ST7796S; not needed for display writes). |
 | **10. T_CLK** | `GPIO 17` | Shared SPI clock |
 | **11. T_CS** | `GPIO 15` | `TOUCH_CS` XPT2046 chip select |
 | **12. T_DIN** | `GPIO 18` | Shared SPI data out |
