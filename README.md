@@ -55,6 +55,7 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 - **Responsive Web Radio Display Replica:** Features a dark-slate browser mirror of the ILI9341 interface with thread-safe deferred execution and lazy-loaded station lists.
 - **Isolated Stream Watchdogs & Pinned Dependencies:** Separates HLS segment timeout recovery from continuous Icecast/Shoutcast streams and locks stable library revisions in `deps.ini`.
 
+
 ---
 
 ## Version 3.1 (`version-3.1`) — Dual-Display Support (2.8" ILI9341 & 4.0" ST7796S)
@@ -64,6 +65,19 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 - **Dual-Target PlatformIO Build (`platformio.ini`):** Switch cleanly between `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) from the VS Code status bar using shared `HSPI` pin definitions (`USE_HSPI_PORT=1`).
 - **Modular Screen Geometry (`DisplayLayout.h`):** Separates pixel coordinates and touch hit-zones into `DisplayLayout320.h` and `DisplayLayout480.h` alongside a dedicated stereo VU module (`RadioUIVu.cpp`), keeping every source file under 250 lines.
 - **Unified 13-Wire Harness & Per-Screen NVRAM Touch Calibration:** Uses the exact same ESP32-S3 GPIO wiring for both panels (with display `RESET` tied to ESP32 `EN` and `T_DO` isolated on `GPIO 2`), storing independent calibration matrices (`cal_320` / `cal_480`) in NVRAM.
+
+---
+
+## Selecting Your Display Target (PlatformIO)
+
+Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** displays are supported from the same codebase without modifying source files or re-wiring GPIOs:
+
+1. Open the project in **VS Code with PlatformIO**.
+2. Click the **Environment Switcher** in the bottom blue status bar (next to the Build/Upload icons) and select:
+   - **`env:esp32-s3-ili9341`** — 2.8" ILI9341 (`320×240`, `27 MHz` SPI)
+   - **`env:esp32-s3-st7796s`** — 4.0" ST7796S (`480×320`, `20 MHz` SPI, default)
+3. Click **Upload**.
+4. **First-Time Touch Calibration:** Each display saves its own calibration matrix in NVRAM (`cal_320` or `cal_480`). On first use with a new screen, trigger **4-corner calibration** via **SETUP → CALIBRATE**, the web portal (**Radio Display → SETUP → Calibrate TFT Touch**), or by holding a finger on the screen for 1 second during boot.
 
 ---
 ## Hardware & Wiring
@@ -85,20 +99,26 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 | **LCK** | `GPIO 1` | I2S Word Select / Left-Right Clock (`I2S_LRC`) |
 | **SCK** | `GND` | Tied to GND to use internal PLL |
 
-### Display & Touch Connections (`ESP32-S3` → `2.8" ILI9341 TFT`)
+
 
 | TFT Pin (`J2`) | ESP32-S3 Pin | Notes |
+### TFT Touchscreen (2.8" ILI9341 or 4.0" ST7796S — Unified 13-Wire Harness)
+
+Both displays use the exact same 13-wire connection to the ESP32-S3-DevKitC-1-N16R8:
+
+| Display Header Pin | ESP32-S3 GPIO | Function / Notes |
 | :--- | :--- | :--- |
-| **VCC** | `3.3V` (or `5V`) | Power supply (check onboard regulator jumper) |
+| **VCC** | `3.3V` (or `5V` if board has 3.3V regulator) | Check `J1` regulator jumper on back of PCB |
 | **GND** | `GND` | Common ground |
-| **LED** | `GPIO 10` | PWM Backlight control (`TFT_BL`) |
-| **SCK** | `GPIO 17` | Hardware SPI Clock (`TFT_SCLK` @ 27 MHz) |
-| **SDI (MOSI)** | `GPIO 18` | Hardware SPI Data Out (`TFT_MOSI`) |
-| **SDO (MISO)** | `GPIO 2` | Hardware SPI Data In (`TFT_MISO`) |
-| **CS** | `GPIO 8` | Display Chip Select (`TFT_CS`) |
-| **DC** | `GPIO 12` | Data / Command select (`TFT_DC`) |
-| **RESET** | `3.3V` (or `EN`) | Software-disabled (`TFT_RST=-1`), tied high |
-| **T_CLK** | `GPIO 17` | Shared with SPI `SCK` |
-| **T_DIN** | `GPIO 18` | Shared with SPI `MOSI` |
-| **T_DO** | `GPIO 2` | Shared with SPI `MISO` |
-| **T_CS** | `GPIO 15` | XPT2046 Touch Chip Select (`TOUCH_CS` @ 2.5 MHz) |
+| **CS** | `GPIO 8` | `TFT_CS` display chip select |
+| **RESET** | `EN` (ESP32 Reset) | Tied to ESP32 hardware reset (`TFT_RST=-1`) |
+| **DC (RS)** | `GPIO 12` | `TFT_DC` data/command select |
+| **SDI (MOSI)** | `GPIO 18` | `TFT_MOSI` shared SPI data out |
+| **SCK** | `GPIO 17` | `TFT_SCLK` shared SPI clock |
+| **LED** | `GPIO 10` | `TFT_BL` PWM backlight brightness control |
+| **SDO (MISO)** | **Not Connected** | Leave disconnected so display `SDO` cannot block touch reads |
+| **T_CLK** | `GPIO 17` | Shared SPI clock |
+| **T_CS** | `GPIO 15` | `TOUCH_CS` XPT2046 chip select |
+| **T_DIN** | `GPIO 18` | Shared SPI data out |
+| **T_DO** | `GPIO 2` | `TFT_MISO` — only wire connected to `GPIO 2` |
+| **T_IRQ** | Not Connected | Software-polled by `TFT_eSPI` |
