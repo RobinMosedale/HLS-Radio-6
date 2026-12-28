@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <SPI.h>
 #include <WiFi.h>
 #include "Audio.h"
 #include <TFT_eSPI.h>
@@ -99,8 +100,8 @@ void my_audio_info(Audio::msg_t m) {
         }
         return;
     }
-     Serial.printf("[%lu] e=%d buf=%u/%u rssi=%d msg=%s\n",
-                  millis(), m.e, audio.inBufferFilled(), audio.inBufferFree(), WiFi.RSSI(), m.msg);
+    Serial.printf("[%lu] e=%d buf=%u/%u rssi=%d msg=%s\n",
+                 millis(), m.e, audio.inBufferFilled(), audio.inBufferFree(), WiFi.RSSI(), m.msg);
     lastStreamActivityMs = millis();
     if (m.e == Audio::evt_streamtitle) ui.setStreamMetadata(m.msg);
     else if (m.e == Audio::evt_bitrate) {
@@ -163,14 +164,18 @@ void setup() {
     delay(500);
     pinMode(TFT_BL, OUTPUT);
     ui.setBrightness(DEFAULT_BRT_PCT);
-        tft.init();
+    pinMode(TOUCH_CS, OUTPUT);
+    digitalWrite(TOUCH_CS, HIGH);
+    SPI.begin(TFT_SCLK, TFT_MISO, TFT_MOSI, TFT_CS);
+    tft.init();
+
     tft.setRotation(TFT_ROTATION);
     loadTouchCal(tft);
 
     uint16_t tx = 0, ty = 0;
-    if (tft.getTouch(&tx, &ty)) {
+    if (readFilteredTouch(tft, &tx, &ty)) {
         delay(BOOT_HOLD_MS);
-        if (tft.getTouch(&tx, &ty)) runTouchCalibration(tft);
+        if (readFilteredTouch(tft, &tx, &ty)) runTouchCalibration(tft);
     }
 
     ui.showBootScreen("Initialising storage...");
@@ -183,7 +188,11 @@ void setup() {
     ui.drawCurrentScreen();
     WebTftApi::bindUi(ui);
     Audio::audio_info_callback = my_audio_info;
+    
+    audio.settings.DMA_DESC_NUM = 32;
+    audio.settings.DMA_FRAME_NUM = 160;
     audio.setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
+
     audio.setVolume(config.getVolume());
     audio.settings.VU_LEVEL = true;
     playActiveFavourite();
@@ -207,10 +216,11 @@ void loop() {
         if (RadioAudition::isActive()) RadioAudition::stopAndResume(config);
         else playActiveFavourite();
     } else if (act == ACTION_VOLUME_CHANGED) audio.setVolume(config.getVolume());
-    else if (act == ACTION_START_WIFI_BEACON) {
+    else if (act == ACTION_START_WIFI_BEACON) {        
         audio.stopSong();
         wifiPortal.clearAllCredentials();
         ESP.restart();
     }
+    vTaskDelay(1);    
 }
 // END OF FILE

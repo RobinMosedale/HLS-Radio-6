@@ -68,6 +68,15 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 
 ---
 
+## Version 3.1b (`version-3.2b`) — Strongest-RSSI Wi-Fi Failover & Dual-Display Release
+
+**Builds on Version 3.1 by adding automatic signal-strength ranking across all 10 saved Wi-Fi credentials on boot.**
+
+- **Strongest-Signal Wi-Fi Selection (`WiFiPortal.cpp`):** Scans visible 2.4 GHz access points at startup, ranks all saved NVRAM slots by peak RSSI (`dBm`), and connects to the strongest available hotspot first while retaining hidden/out-of-range slots as fallbacks.
+- **Dual-Display PlatformIO Targets & Unified 12-Wire Harness:** Supports both `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) with `SDO (MISO)` left disconnected on the ST7796S and independent NVRAM touch calibration (`cal_320` / `cal_480`).
+
+---
+
 ## Selecting Your Display Target (PlatformIO)
 
 Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** displays are supported from the same codebase without modifying source files or re-wiring GPIOs:
