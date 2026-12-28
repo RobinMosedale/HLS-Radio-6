@@ -76,6 +76,15 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 - **Dual-Display PlatformIO Targets & Unified 12-Wire Harness:** Supports both `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) with `SDO (MISO)` left disconnected on the ST7796S and independent NVRAM touch calibration (`cal_320` / `cal_480`).
 
 ---
+## Changelog
+
+### `version-3.1.c` (2026-12-28)
+**Changes from `version-3.1.b` (`src/main.cpp`):**
+- **Eliminated BBC HLS (`.m3u8` / `.ts`) Segment Transition Hesitation**: Configured `audio.settings.DMA_DESC_NUM = 32` and `audio.settings.DMA_FRAME_NUM = 160` prior to `audio.setPinout()` (expanding the hardware I2S DMA buffer from `16×256` to `32×160` frames / ~107 ms cushion at 48 kHz stereo) to bridge MPEG-TS segment boundary bursts without audio dropouts.
+- **Preserved VU Meter & Touch Responsiveness**: Reduced `DMA_FRAME_NUM` from `256` to `160` so `Audio::evt_vu` callbacks fire 37% more frequently, while keeping `ESP32-audioI2S`'s internal decoder task on Core 0 so Core 1 remains dedicated to `TFT_eSPI` and `XPT2046` touch polling.
+- **Cooperative `loop()` Yield**: Added `vTaskDelay(1)` at the end of `loop()` on Core 1 to yield cleanly between SPI UI updates, touch polling, and background LwIP/Wi-Fi packet handling.
+
+---
 
 ## Selecting Your Display Target (PlatformIO)
 
@@ -88,14 +97,6 @@ Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** display
 3. Click **Upload**.
 4. **First-Time Touch Calibration:** Each display saves its own calibration matrix in NVRAM (`cal_320` or `cal_480`). On first use with a new screen, trigger **4-corner calibration** via **SETUP → CALIBRATE**, the web portal (**Radio Display → SETUP → Calibrate TFT Touch**), or by holding a finger on the screen for 1 second during boot.
 
----
-## Changelog
-
-### `version-3.1.c` (2026-12-28)
-**Changes from `version-3.1.b` (`src/main.cpp`):**
-- **Eliminated BBC HLS (`.m3u8` / `.ts`) Segment Transition Hesitation**: Configured `audio.settings.DMA_DESC_NUM = 32` and `audio.settings.DMA_FRAME_NUM = 160` prior to `audio.setPinout()` (expanding the hardware I2S DMA buffer from `16×256` to `32×160` frames / ~107 ms cushion at 48 kHz stereo) to bridge MPEG-TS segment boundary bursts without audio dropouts.
-- **Preserved VU Meter & Touch Responsiveness**: Reduced `DMA_FRAME_NUM` from `256` to `160` so `Audio::evt_vu` callbacks fire 37% more frequently, while keeping `ESP32-audioI2S`'s internal decoder task on Core 0 so Core 1 remains dedicated to `TFT_eSPI` and `XPT2046` touch polling.
-- **Cooperative `loop()` Yield**: Added `vTaskDelay(1)` at the end of `loop()` on Core 1 to yield cleanly between SPI UI updates, touch polling, and background LwIP/Wi-Fi packet handling.
 
 ---
 ## Hardware & Wiring
