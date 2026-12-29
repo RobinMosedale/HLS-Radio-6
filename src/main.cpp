@@ -13,10 +13,17 @@
 #define I2S_DOUT                9
 #define I2S_BCLK                3
 #define I2S_LRC                 1
+#define I2S_DMA_DESC_CNT        32
+#define I2S_DMA_FRAME_CNT       160
 #define VU_CH_LEFT              0
 #define VU_CH_RIGHT             1
 #define META_BUF_LEN            48
 #define LOOP_STACK_BYTES        20480
+#define LOOP_YIELD_MS           1
+#define WEB_SERVICE_MS          11
+#define TOUCH_POLL_MS           23
+#define VU_UPDATE_MS            41
+#define HEALTH_CHECK_MS         503
 #define SERIAL_BAUD             115200
 #define DEFAULT_BRT_PCT         85
 #define BOOT_HOLD_MS            1000
@@ -146,7 +153,7 @@ void checkStandardStreamHealth() {
 }
 
 // WHAT: Dispatches stream health checks to the dedicated HLS or standard stream handler.
-// WHEN: Called once per loop() pass when Wi-Fi is connected and no tune is pending.
+// WHEN: Called by loop() on HEALTH_CHECK_MS intervals when Wi-Fi is connected.
 // HOW:  Branches on isHlsStream so HLS and standard streams never interfere with each other.
 // WITH: Uses global isHlsStream flag.
 void checkStreamHealth() {
@@ -188,39 +195,54 @@ void setup() {
     ui.drawCurrentScreen();
     WebTftApi::bindUi(ui);
     Audio::audio_info_callback = my_audio_info;
-    
-    audio.settings.DMA_DESC_NUM = 32;
-    audio.settings.DMA_FRAME_NUM = 160;
-    audio.setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
 
+    audio.settings.DMA_DESC_NUM = I2S_DMA_DESC_CNT;
+    audio.settings.DMA_FRAME_NUM = I2S_DMA_FRAME_CNT;
+    audio.setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
     audio.setVolume(config.getVolume());
     audio.settings.VU_LEVEL = true;
     playActiveFavourite();
 }
 
-// WHAT: Services audio state, HTTP portal, deferred web actions, VU/clock SPI UI, and touch.
-// WHEN: Runs continuously after setup() completes.
-// HOW:  Keeps all TFT_eSPI SPI bus calls on Core 1 loop() so the audio task never blocks on SPI.
-// WITH: Uses global audio, wifiPortal, ui, and config instances.
+// WHAT: Runs rate-monotonic minor frames with coprime periods and single-slot dispatch.
+// WHEN: Runs continuously on Core 1 after setup() completes.
+// HOW:  Executes audio.loop() every tick plus at most one coprime UI/Web/Watchdog slot.
+// WITH: Uses global audio, wifiPortal, ui, config, and static frame timers.
 void loop() {
+    static unsigned long lastWebMs    = 2;
+    static unsigned long lastTouchMs  = 5;
+    static unsigned long lastVuMs     = 9;
+    static unsigned long lastHealthMs = 13;
+
     executePendingTune();
     audio.loop();
-    wifiPortal.handleClient();
-    WebTftApi::servicePending(config, ui, audio, wifiPortal);
-    ui.updateVuMeter(latestVuL, latestVuR);
-    ui.updateClockAndSignal();
-    checkStreamHealth();
 
-    UiAction act = ui.handleTouch();
-    if (act == ACTION_STATION_CHANGED) {
-        if (RadioAudition::isActive()) RadioAudition::stopAndResume(config);
-        else playActiveFavourite();
-    } else if (act == ACTION_VOLUME_CHANGED) audio.setVolume(config.getVolume());
-    else if (act == ACTION_START_WIFI_BEACON) {        
-        audio.stopSong();
-        wifiPortal.clearAllCredentials();
-        ESP.restart();
+    unsigned long now = millis();
+    if (now - lastWebMs >= WEB_SERVICE_MS) {
+        lastWebMs = now;
+        wifiPortal.handleClient();
+        WebTftApi::servicePending(config, ui, audio, wifiPortal);
+    } else if (now - lastTouchMs >= TOUCH_POLL_MS) {
+        lastTouchMs = now;
+        UiAction act = ui.handleTouch();
+        if (act == ACTION_STATION_CHANGED) {
+            if (RadioAudition::isActive()) RadioAudition::stopAndResume(config);
+            else playActiveFavourite();
+        } else if (act == ACTION_VOLUME_CHANGED) audio.setVolume(config.getVolume());
+        else if (act == ACTION_START_WIFI_BEACON) {
+            audio.stopSong();
+            wifiPortal.clearAllCredentials();
+            ESP.restart();
+        }
+    } else if (now - lastVuMs >= VU_UPDATE_MS) {
+        lastVuMs = now;
+        ui.updateVuMeter(latestVuL, latestVuR);
+    } else if (now - lastHealthMs >= HEALTH_CHECK_MS) {
+        lastHealthMs = now;
+        checkStreamHealth();
+    } else {
+        ui.updateClockAndSignal();
     }
-    vTaskDelay(1);    
+    vTaskDelay(pdMS_TO_TICKS(LOOP_YIELD_MS));
 }
 // END OF FILE

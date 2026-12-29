@@ -4,6 +4,7 @@
 #define SLOTS_PER_PAGE   10
 #define ROWS_PER_COL     5
 #define TOUCH_DEBOUNCE   220
+#define TOUCH_POLL_MS    20
 #define LEGACY_MAX_Y     180
 #define VOL_MAX_STEPS    21
 #define HIT_PAD_Y        2
@@ -11,12 +12,17 @@
 extern uint8_t g_favPage;
 
 // WHAT: Polls XPT2046 touch, normalizes coordinates, and dispatches to active screen.
-// WHEN: Called continuously inside loop().
-// HOW:  Uses native calibrated coordinates if saved, or legacy remap as fallback.
+// WHEN: Called continuously inside loop(), throttled to TOUCH_POLL_MS (20 ms).
+// HOW:  Filters Z2 wrap-around spikes, applies legacy remap if uncalibrated, and routes by _screen.
 // WITH: Uses _tft, _lastTouchMs, and _screen state.
 UiAction RadioUI::handleTouch() {
+    static uint32_t lastPollMs = 0;
+    if (millis() - lastPollMs < TOUCH_POLL_MS) return ACTION_NONE;
+    lastPollMs = millis();
+
     uint16_t touchX = 0, touchY = 0;
-    if (!_tft.getTouch(&touchX, &touchY)) return ACTION_NONE;
+    if (!readFilteredTouch(_tft, &touchX, &touchY)) return ACTION_NONE;
+    Serial.printf("[TOUCH] x=%u y=%u\n", touchX, touchY);
 
     if (millis() - _lastTouchMs < TOUCH_DEBOUNCE) return ACTION_NONE;
     _lastTouchMs = millis();

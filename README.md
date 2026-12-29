@@ -76,6 +76,23 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
 - **Dual-Display PlatformIO Targets & Unified 12-Wire Harness:** Supports both `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) with `SDO (MISO)` left disconnected on the ST7796S and independent NVRAM touch calibration (`cal_320` / `cal_480`).
 
 ---
+## Changelog
+
+### `version-3.1.e` (2026-12-29) — Coprime Rate-Monotonic Loop & Touch Calibration Baseline
+**Cumulative changes since `version-3.1.b`:**
+
+- **Deterministic Coprime Rate-Monotonic Loop (`src/main.cpp`)**:
+  - Replaced unthrottled `1 ms` polling of all subsystems with mutually prime, phase-offset periods (`WEB_SERVICE_MS = 11`, `TOUCH_POLL_MS = 23`, `VU_UPDATE_MS = 41`, `HEALTH_CHECK_MS = 503`) inside a single-slot `if / else if` dispatcher.
+  - Prevents harmonic bus collisions (`LCM > 87 minutes`), frees the shared HSPI bus (`TFT_eSPI` / `XPT2046`), and ensures `audio.loop()` runs on every `1 ms` minor frame with deterministic WCET.
+- **I2S DMA Cushion & Cooperative Yield (`src/main.cpp`, introduced in `3.1.c`)**:
+  - Configured `audio.settings.DMA_DESC_NUM = 32` and `audio.settings.DMA_FRAME_NUM = 160` (`~107 ms` hardware PCM cushion at 48 kHz stereo) prior to `audio.setPinout()` while keeping `ESP32-audioI2S`'s internal decoder task on Core 0 and adding `vTaskDelay(1)` on Core 1.
+- **Cross-Display Bullseye Touch Calibration (`src/TouchCalRun.cpp`, introduced in `3.1.d`)**:
+  - Added `waitForTouchRelease()` prior to sampling Corner 0 (`TL`) so boot-hold triggers wait for finger lift before capturing ADC coordinates.
+  - Upgraded target markers to a high-contrast `24×24` black/white frame around the `15×15` green core, ensuring clear visibility across both **ST7796S (`480×320`, `cal_480`)** and **ILI9341 (`320×240`, `cal_320`)** panels.
+- **Stream Bitrate Stability (`src/BbcSearch.cpp`)**:
+  - Retained native `96 kbps` BBC HLS stream URLs (`81 KB` segments, ~10.8s PSRAM buffer cushion) to avoid `320 kbps` (`268 KB` segment) refill stalls.
+
+---
 
 ## Selecting Your Display Target (PlatformIO)
 
