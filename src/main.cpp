@@ -190,6 +190,7 @@ void setup() {
     RadioAudition::setPlaybackCallback(playActiveFavourite);
     ui.showBootScreen("Connecting to Wi-Fi...");
     wifiPortal.connectOrStartBeacon("BBC-Radio-Setup");
+    WiFi.setSleep(false);
     ui.showBootScreen("Syncing NTP time...");
     config.applyTimezone();
     ui.drawCurrentScreen();

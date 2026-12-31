@@ -93,7 +93,13 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
   - Retained native `96 kbps` BBC HLS stream URLs (`81 KB` segments, ~10.8s PSRAM buffer cushion) to avoid `320 kbps` (`268 KB` segment) refill stalls.
 
 ---
+### `version-3.1.f` (2026-12-31) — Wi-Fi Modem Sleep Disabled & Clean Baseline
+**Changes from `version-3.1.e` (`src/main.cpp`):**
+- **Disabled Wi-Fi Modem Sleep (`WiFi.setSleep(false)`)**: Added `WiFi.setSleep(false)` immediately after `wifiPortal.connectOrStartBeacon()` in `setup()` to prevent periodic DTIM power-save wake-up bursts on Core 0 from interrupting `ESP32-audioI2S` decoding during HLS segment fetches.
+- **Metadata Empty-String Guard**: Guarded `Audio::evt_streamtitle` in `my_audio_info()` with `m.msg[0] != '\0'` so empty ICY title frames never blank out active station metadata.
+- **Pre-Flight Concurrency Discipline**: Established mandatory pre-flight checks for CPU core affinity, WCET, HSPI/I2S bus contention, and banning outbound TLS (`WiFiClientSecure`) tasks during active audio playback.
 
+---
 ## Selecting Your Display Target (PlatformIO)
 
 Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** displays are supported from the same codebase without modifying source files or re-wiring GPIOs:
