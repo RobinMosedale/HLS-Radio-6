@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // DATA STRUCTURE: WEB_TFT_PANE_HTML
-// Purpose: Responsive PROGMEM HTML/CSS/JS replica of the ILI9341 UI (active default tab).
+// Purpose: Responsive PROGMEM HTML/CSS/JS replica of the TFT UI with conditional BBC Rewind bar.
 const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
 <style>
 .tft-deck{width:100%;max-width:820px;margin:0 auto;background:#080c14;border:2px solid #2b3a55;border-radius:14px;padding:clamp(12px,2.5vw,22px);color:#fff;box-sizing:border-box}
@@ -14,13 +14,14 @@ const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
 .tft-meta-row{display:flex;justify-content:space-between;font-size:clamp(12px,1.8vw,15px);font-weight:700;color:#ffd54f}
 .tft-title{font-size:clamp(22px,3.5vw,32px);font-weight:700;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tft-sub{font-size:clamp(13px,2vw,16px);color:#29b6f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tft-rw-stat{font-size:13px;color:#ffab00;margin-top:6px;font-weight:700}
 .tft-ctrls{display:flex;flex-direction:column;gap:10px}
 .tft-sldr{background:#101828;border:1px solid #2b3a55;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:clamp(13px,1.8vw,15px);font-weight:700}
 .tft-sldr input{flex:1;height:28px;cursor:pointer;accent-color:#00e676}
 .tft-sldr.brt input{accent-color:#ffab00}
 .tft-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tft-btn{background:#1e2636;color:#fff;border:1px solid #00aaff;border-radius:10px;min-height:48px;padding:12px 6px;font-weight:700;font-size:clamp(13px,1.8vw,15px);cursor:pointer}
-.tft-btn.fav{border-color:#ff9800}.tft-btn.set{border-color:#00e676}
+.tft-btn.fav{border-color:#ff9800}.tft-btn.set{border-color:#00e676}.tft-btn.rw{border-color:#ffd54f;color:#ffd54f}
 .tft-drawer{margin-top:12px;background:#101828;border:1px solid #2b3a55;border-radius:10px;padding:12px;display:none}
 .tft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .tft-slot{background:#1e2636;border:1px solid #2b3a55;color:#fff;border-radius:8px;min-height:42px;padding:8px 10px;text-align:left;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -33,6 +34,7 @@ const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
       <div class="tft-meta-row"><span id="tftBadge">FAV 1 / 15</span><span id="tftTz">GMT/BST</span></div>
       <div id="tftTitle" class="tft-title">Connecting...</div>
       <div id="tftMeta" class="tft-sub">Waiting for /api/tft...</div>
+      <div id="tftRwStat" class="tft-rw-stat">LIVE</div>
     </div>
     <div class="tft-ctrls">
       <div class="tft-sldr"><span>VOL</span><input id="tftVol" type="range" min="0" max="21" onchange="tftCmd('vol',this.value)" oninput="tftVolVal.textContent=this.value"><span id="tftVolVal" style="color:#ffd54f;min-width:26px;text-align:right">12</span></div>
@@ -42,6 +44,12 @@ const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
         <button class="tft-btn" onclick="tftCmd('next',0)">NEXT</button>
         <button class="tft-btn fav" onclick="toggleTftDrawer('tftFavDrawer')">FAVS</button>
         <button class="tft-btn set" onclick="toggleTftDrawer('tftSetDrawer')">SETUP</button>
+      </div>
+      <div id="tftRwBar" class="tft-btns">
+        <button class="tft-btn rw" onclick="tftCmd('rw_prog',0)">RESTART</button>
+        <button class="tft-btn" onclick="tftCmd('rw_nudge',30)">-30s</button>
+        <button class="tft-btn" onclick="tftCmd('rw_nudge',-30)">+30s</button>
+        <button class="tft-btn set" onclick="tftCmd('rw_live',0)">LIVE</button>
       </div>
     </div>
     <div id="tftFavDrawer" class="tft-drawer"><div style="font-size:13px;color:#ffd54f;font-weight:700;margin-bottom:8px">TAP PRESET TO TUNE (1&ndash;15)</div><div id="tftFavGrid" class="tft-grid"></div></div>
@@ -54,22 +62,8 @@ const char WEB_TFT_PANE_HTML[] PROGMEM = R"rawliteral(
 </div>
 <script>
 let tftDrag=false;
-// WHAT: Toggles visibility of the FAVS or SETUP drawer below the virtual TFT deck.
-// WHEN: Called when the user clicks FAVS or SETUP on the Radio Display tab.
-// HOW:  Shows target drawer if hidden and collapses the sibling drawer.
-// WITH: id (DOM element ID of target drawer).
 function toggleTftDrawer(id){['tftFavDrawer','tftSetDrawer'].forEach(d=>{const e=document.getElementById(d);if(e)e.style.display=(d===id&&e.style.display!=='block')?'block':'none';});}
-
-// WHAT: Sends a control command (prev, next, fav, vol, brt, tz, cal, beacon) to the ESP32.
-// WHEN: Called on button click or slider release in the Radio Display tab.
-// HOW:  Posts URL-encoded cmd and val parameters to /api/tft and refreshes UI state.
-// WITH: c (command string), v (numeric value or 0).
-function tftCmd(c,v){fetch('/api/tft',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cmd='+c+'&val='+v}).then(()=>pollTft(true));}
-
-// WHAT: Fetches live station, slider, timezone, and preset data from /api/tft.
-// WHEN: Called on page load, tab click, command completion, and every 3000 ms.
-// HOW:  Skips background polls when tab/window is hidden to keep HLS audio smooth.
-// WITH: force (true to bypass visibility check after user interaction).
+function tftCmd(c,v){fetch('/api/tft',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'cmd='+c+'&val='+v}).then(()=>setTimeout(()=>pollTft(true),450));}
 function pollTft(force){
   const p=document.getElementById('tabTft');
   if(!force&&(document.hidden||!p||!p.classList.contains('active')))return;
@@ -81,6 +75,9 @@ function pollTft(force){
     document.getElementById('tftBadge').textContent=d.prev?'PREVIEW':('FAV '+d.slot+' / '+d.max);
     document.getElementById('tftTz').textContent=d.tz;document.getElementById('tftTzBtn').textContent=d.tz;
     document.getElementById('tftTitle').textContent=d.title;document.getElementById('tftMeta').textContent=d.meta;
+    document.getElementById('tftRwBar').style.display=d.rwAvail?'grid':'none';
+    const rs=document.getElementById('tftRwStat');rs.style.display=d.rwAvail?'block':'none';
+    rs.textContent=d.rwAct?('TIMESHIFT: -'+Math.floor(d.rwSec/60)+'m '+String(d.rwSec%60).padStart(2,'0')+'s'+(d.rwTit?' | '+d.rwTit:'')):'LIVE';
     if(!tftDrag){document.getElementById('tftVol').value=d.vol;document.getElementById('tftVolVal').textContent=d.vol;document.getElementById('tftBrt').value=d.brt;document.getElementById('tftBrtVal').textContent=d.brt+'%';}
     document.getElementById('tftFavGrid').innerHTML=d.favs.map((n,i)=>`<button class="tft-slot ${(!d.prev&&i+1===d.slot)?'act':''}" onclick="tftCmd('fav',${i})">${i+1}. ${n||'---'}</button>`).join('');
   }).catch(()=>{});
@@ -89,3 +86,4 @@ function pollTft(force){
 pollTft(true);setInterval(()=>pollTft(false),3000);
 </script>
 )rawliteral";
+// END OF FILE

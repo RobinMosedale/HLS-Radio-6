@@ -5,8 +5,6 @@
 #include "PortalAssets.h"
 #include "WebTftHtml.h"
 
-// DATA STRUCTURE: HTML_HEAD
-// Purpose: PROGMEM document header opening the HTML page and <style> block.
 const char HTML_HEAD[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -16,8 +14,6 @@ const char HTML_HEAD[] PROGMEM = R"rawliteral(
   <style>
 )rawliteral";
 
-// DATA STRUCTURE: HTML_MID_1
-// Purpose: PROGMEM top navigation bar (Radio Display active by default) and Stations pane.
 const char HTML_MID_1[] PROGMEM = R"rawliteral(
   </style>
 </head>
@@ -104,8 +100,6 @@ const char HTML_MID_1[] PROGMEM = R"rawliteral(
         <select name="slot">
 )rawliteral";
 
-// DATA STRUCTURE: HTML_MID_2
-// Purpose: PROGMEM bridge between Wi-Fi slot selector and scanned SSID dropdown.
 const char HTML_MID_2[] PROGMEM = R"rawliteral(
         </select>
         <label>Step 2: Pick Scanned Network or Type SSID Below</label>
@@ -113,8 +107,6 @@ const char HTML_MID_2[] PROGMEM = R"rawliteral(
           <option value="">-- Choose detected Wi-Fi --</option>
 )rawliteral";
 
-// DATA STRUCTURE: HTML_MID_3
-// Purpose: PROGMEM Wi-Fi credential form inputs and saved credentials table header.
 const char HTML_MID_3[] PROGMEM = R"rawliteral(
         </select>
         <button type="button" class="btn btn-slate" onclick="location.href='/rescan'">Rescan Nearby Wi-Fi Networks</button>
@@ -133,8 +125,6 @@ const char HTML_MID_3[] PROGMEM = R"rawliteral(
       <table>
 )rawliteral";
 
-// DATA STRUCTURE: HTML_FOOT
-// Purpose: PROGMEM Backup & Restore tab pane closing the main wrapper container.
 const char HTML_FOOT[] PROGMEM = R"rawliteral(
       </table>
     </div>
@@ -153,6 +143,15 @@ const char HTML_FOOT[] PROGMEM = R"rawliteral(
         <label>Choose Backup File (.json)</label>
         <input type="file" name="backup" accept=".json,application/json" required>
         <button type="submit" class="btn btn-orange">Upload &amp; Restore Backup</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>OTA Firmware Update</h2>
+      <p class="hint">Upload a compiled firmware.bin file over Wi-Fi. Audio stops automatically during the update.</p>
+      <form action="/update" method="POST" enctype="multipart/form-data">
+        <label>Choose Firmware Binary (firmware.bin)</label>
+        <input type="file" name="firmware" accept=".bin,application/octet-stream" required>
+        <button type="submit" class="btn btn-green">Upload Firmware &amp; Reboot</button>
       </form>
     </div>
   </div>

@@ -1,5 +1,7 @@
 #include "RadioUI.h"
 #include "RadioAudition.h"
+#include "BbcRewind.h"
+#include "BbcSchedule.h"
 #include <examples/Smooth Fonts/FLASH_Array/Font_Demo_1_Array/NotoSansBold15.h>
 #include <examples/Smooth Fonts/FLASH_Array/Font_Demo_1_Array/NotoSansBold36.h>
 #include <WiFi.h>
@@ -9,15 +11,14 @@
 #define VAL_BUF_LEN   8
 #define CLOCK_SLOTS   5
 #define VOL_MAX_STEPS 21
+#define META_LINE_H   18
 
-// WHAT: Paints the complete Main Screen layout from scratch.
-// WHEN: Called on boot and whenever returning from Settings or Favourites submenus.
-// HOW:  Clears background and draws top bar, station card, sliders, buttons, and VU panel.
-// WITH: Uses DisplayLayout macros for 320x240 or 480x320 geometry.
 void RadioUI::drawMainScreen() {
     _tft.setTextDatum(TL_DATUM);
     _tft.fillScreen(COL_BG);
     _lastMinute = -1;
+    _showNextMeta = false;
+    _lastMetaFlipMs = millis();
     strcpy(_prevTimeStr, "     ");
     drawTopBar();
     drawStationCard();
@@ -26,10 +27,6 @@ void RadioUI::drawMainScreen() {
     drawVuPanel();
 }
 
-// WHAT: Draws a 4-bar mobile-style Wi-Fi signal strength indicator.
-// WHEN: Called by drawTopBar() and updateClockAndSignal().
-// HOW:  Maps RSSI thresholds into 0..4 active green bars against dark border bars.
-// WITH: x, y (top-left coordinates), rssi (Wi-Fi signal strength in dBm).
 void RadioUI::drawWifiBars(int x, int y, int rssi) {
     int bars = 0;
     if (WiFi.status() == WL_CONNECTED) {
@@ -45,10 +42,6 @@ void RadioUI::drawWifiBars(int x, int y, int rssi) {
     }
 }
 
-// WHAT: Draws HH:MM clock digits with exact per-glyph spacing so digits never clip.
-// WHEN: Called on full screen paint and incremental minute ticks.
-// HOW:  Compares each character against _prevTimeStr and redraws only changed slots.
-// WITH: forceRedraw (true to paint all 5 slots regardless of cache).
 void RadioUI::drawClockText(bool forceRedraw) {
     const int slotX[CLOCK_SLOTS] = { 10, 31, 52, 62, 83 };
     const int slotW[CLOCK_SLOTS] = { 21, 21, 10, 21, 21 };
@@ -69,10 +62,6 @@ void RadioUI::drawClockText(bool forceRedraw) {
     _tft.unloadFont();
 }
 
-// WHAT: Renders the top status bar with HH:MM clock, IP address, and Wi-Fi bars.
-// WHEN: Called once each time drawMainScreen() executes.
-// HOW:  Fills top bar across UI_W and draws clock, right-aligned IP, and RSSI bars.
-// WITH: Uses UI_W, TOPBAR_H, IP_RIGHT_X, and WIFI_BAR_X/Y macros.
 void RadioUI::drawTopBar() {
     _tft.fillRect(0, 0, UI_W, TOPBAR_H, TFT_BLACK);
     _tft.drawFastHLine(0, TOPBAR_H, UI_W, COL_BORDER);
@@ -86,10 +75,31 @@ void RadioUI::drawTopBar() {
     drawWifiBars(WIFI_BAR_X, WIFI_BAR_Y, WiFi.RSSI());
 }
 
-// WHAT: Draws central station card with 36px/26px auto-sized title and metadata.
-// WHEN: Called on screen load, station change, audition toggle, or metadata arrival.
-// HOW:  Renders card frame, FAV/PREVIEW badge, timezone, auto-fitted title, and metadata.
-// WITH: Uses CARD_* layout macros and RadioAudition/RadioConfig state.
+void RadioUI::drawStationSubLine() {
+    bool isPreview = RadioAudition::isActive();
+    const RewindState& rw = BbcRewind::getState();
+    const BbcProgInfo& live = BbcSchedule::getCachedLive();
+    String subLine = _metaText;
+    uint16_t col = COL_ACCENT;
+
+    if (rw.active && strlen(rw.progTitle) > 0) {
+        subLine = String("REW: ") + rw.progTitle;
+        col = TFT_ORANGE;
+    } else if (!isPreview && live.valid) {
+        if (_showNextMeta && strlen(live.nextTitle) > 0) {
+            subLine = "Next " + String(live.nextTime) + ": " + String(live.nextTitle);
+            col = TFT_YELLOW;
+        } else {
+            subLine = String(live.title);
+        }
+    }
+    _tft.loadFont(NotoSansBold15);
+    _tft.fillRect(CARD_PAD_X, CARD_META_Y, CARD_INNER_W, META_LINE_H, COL_CARD);
+    _tft.setTextColor(col, COL_CARD, true);
+    _tft.drawString(fitTextToWidth(subLine, CARD_INNER_W), CARD_PAD_X, CARD_META_Y);
+    _tft.unloadFont();
+}
+
 void RadioUI::drawStationCard() {
     bool isPreview = RadioAudition::isActive();
     int favIdx = _cfg.getActiveFavIndex();
@@ -123,16 +133,10 @@ void RadioUI::drawStationCard() {
 
     _tft.setTextColor(TFT_LIGHTGREY, COL_CARD, true);
     _tft.drawRightString(_cfg.getTimezoneLabel(), CARD_X + CARD_W - 10, CARD_BADGE_Y, 1);
-
-    _tft.setTextColor(COL_ACCENT, COL_CARD, true);
-    _tft.drawString(fitTextToWidth(_metaText, CARD_INNER_W), CARD_PAD_X, CARD_META_Y);
     _tft.unloadFont();
+    drawStationSubLine();
 }
 
-// WHAT: Draws both horizontal touch sliders (VOL and BRT) beside the vertical VU panel.
-// WHEN: Called on Main Screen load and whenever either slider is touched.
-// HOW:  Draws rounded cards, progress bars, thumb circles, and numeric value labels.
-// WITH: Uses CTRL_*, VOL_Y, BRT_Y, TRACK_*, and KNOB_* macros.
 void RadioUI::drawSliders() {
     _tft.loadFont(NotoSansBold15);
     uint8_t vol = _cfg.getVolume();
@@ -167,10 +171,6 @@ void RadioUI::drawSliders() {
     _tft.unloadFont();
 }
 
-// WHAT: Renders the 4 bottom navigation buttons (PREV, NEXT, FAVS, SETUP) beside VU panel.
-// WHEN: Called once each time drawMainScreen() executes.
-// HOW:  Loops across BTN_COUNT using CTRL_X, BTN_STEP, BTN_W, and BTN_H macros.
-// WITH: Uses DisplayLayout button macros.
 void RadioUI::drawMainButtons() {
     const char* labels[BTN_COUNT] = {"PREV", "NEXT", "FAVS", "SETUP"};
     uint16_t borders[BTN_COUNT] = {COL_ACCENT, COL_ACCENT, TFT_ORANGE, TFT_GREEN};

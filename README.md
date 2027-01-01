@@ -93,6 +93,25 @@ A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered
   - Retained native `96 kbps` BBC HLS stream URLs (`81 KB` segments, ~10.8s PSRAM buffer cushion) to avoid `320 kbps` (`268 KB` segment) refill stalls.
 
 ---
+### `version-3.1.g` (2027-01-01) — BBC HLS Rewind, Live/Next Schedule & Web OTA Updates
+**Changes from `version-3.1.f`:**
+
+- **Gapless BBC HLS Rewind & Timeshift Engine (`src/BbcRewind.h`, `src/BbcRewind.cpp`)**:
+  - Added a Core 1 local loopback HTTP playlist proxy (`127.0.0.1:8088/rewind.m3u8`) that anchors to the live Akamai `EXT-X-MEDIA-SEQUENCE` and serves a sliding 5-segment `.ts` window up to ~6 hours (`21,300 s`) behind live with zero Core 0 TLS contention.
+  - Supports absolute offsets (`POST /api/rewind?sec=<N>`), relative nudges (`delta=+30` / `-30`), multi-programme boundary restart (`mode=prog`), and instant return to live (`sec=0`).
+- **BBC Schedule Lookup & "Next Up" Display (`src/BbcSchedule.h`, `src/BbcSchedule.cpp`)**:
+  - Queries `rms.api.bbc.co.uk` strictly while audio is stopped (`executePendingTune()` and `BbcRewind::servicePending()`) into a temporary 512 KB PSRAM buffer (`offset=0&limit=120`), supporting national, regional, and local BBC streams (including `bbc_local_radio` parent-segment extraction).
+  - Tracks both the currently heard broadcast (`targetUtc = nowUtc - offsetSec`, so `RESTART PROG` restarts whichever programme you are currently listening to) and the upcoming schedule slot (`Next HH:MM`), promoting automatically on programme rollover.
+  - Waits up to `5000 ms` for cold-boot SNTP synchronization in `setup()` (`src/main.cpp`) with a 1-retry fetch guard so live/next titles populate on first boot.
+- **Synchronized Touchscreen & Web Rewind UI (`src/RadioRewindScreen.h/.cpp`, `src/RadioUIDraw.cpp`, `src/WebTftHtml.h`, `src/WebTftApi.cpp`)**:
+  - Tapping the Station Card on a BBC HLS stream opens the responsive `SCREEN_REWIND` submenu (`RESTART PROG`, `-30s BACK`, `+30s FWD`, `GO LIVE`, `< BACK`) across both `320×240` (`ILI9341`) and `480×320` (`ST7796S`).
+  - Alternates the Main Screen card sub-line smoothly between current programme and `Next HH:MM` every 6 seconds via partial strip redraws (`drawStationSubLine()`), while the Web Portal mirrors `RESTART | -30s | +30s | LIVE` and hides rewind controls automatically on non-BBC streams.
+- **Standard Stream Combined ICY Metadata (`src/StreamGuard.cpp`)**:
+  - Caches `evt_bitrate` and `evt_streamtitle` independently so bitrate updates (`128 kbps`) never overwrite live ICY track metadata (`128 kbps | Artist - Title`).
+- **Over-The-Air (OTA) Firmware Updates (`src/WebOta.h`, `src/WebOta.cpp`, `src/PortalHtml.h`)**:
+  - Added a browser-based `POST /update` firmware uploader inside the **Backup & Restore** tab using Arduino `Update.h` and dual 16 MB OTA partitions (`default_16MB.csv`), cleanly stopping audio playback prior to flash writes and rebooting automatically upon verification.
+
+---
 ### `version-3.1.f` (2026-12-31) — Wi-Fi Modem Sleep Disabled & Clean Baseline
 **Changes from `version-3.1.e` (`src/main.cpp`):**
 - **Disabled Wi-Fi Modem Sleep (`WiFi.setSleep(false)`)**: Added `WiFi.setSleep(false)` immediately after `wifiPortal.connectOrStartBeacon()` in `setup()` to prevent periodic DTIM power-save wake-up bursts on Core 0 from interrupting `ESP32-audioI2S` decoding during HLS segment fetches.
