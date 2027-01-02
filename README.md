@@ -73,11 +73,7 @@ A self-contained, SD-card-free Internet Radio built on the ESP32-S3 N16R8 (16MB 
 - **Strongest-Signal Wi-Fi Selection (`WiFiPortal.cpp`):** Scans visible 2.4 GHz access points at startup, ranks all saved NVRAM slots by peak RSSI (`dBm`), and connects to the strongest available hotspot first while retaining hidden/out-of-range slots as fallbacks.
 - **Dual-Display PlatformIO Targets & Unified 12-Wire Harness:** Supports both `esp32-s3-ili9341` (`320×240`) and `esp32-s3-st7796s` (`480×320`) with `SDO (MISO)` left disconnected on the ST7796S and independent NVRAM touch calibration (`cal_320` / `cal_480`).
 
----
-### Version-3.2 (2027-01-02) — Past 6-Hour BBC Catch-Up Picker (Touchscreen & Web) and Portrait Layout Fix
-* Zero-CORS Past 6-Hour BBC Schedule Cache (BbcSchedule.h, BbcSchedule.cpp): Captures up to 24 broadcast slots from the preceding ~6 hours during normal tune-time schedule lookup with zero extra TLS calls or audio interruption.
-* Touchscreen Catch-Up Programme List (RadioRewindScreen.h, RadioRewindScreen.cpp): Tapping the Station Card on a BBC stream opens the paginated past-programmes list (3 rows per page on 320x240 ILI9341, 4 rows per page on 480x320 ST7796S) alongside -30s, +30s, LIVE, and BACK buttons.
-* Web Portal Catch-Up Dropdown & Portrait Phone Fix (WebTftApi.cpp, WebTftHtml.h, PortalAssets.h): Adds a Catch-Up programme dropdown and Play button below the web rewind controls and fixes horizontal column overspill on narrow portrait phone screens.
+
 
 
 ## Changelog
@@ -123,6 +119,12 @@ A self-contained, SD-card-free Internet Radio built on the ESP32-S3 N16R8 (16MB 
 - **Pre-Flight Concurrency Discipline**: Established mandatory pre-flight checks for CPU core affinity, WCET, HSPI/I2S bus contention, and banning outbound TLS (`WiFiClientSecure`) tasks during active audio playback.
 
 ---
+### Version-3.2 (2027-01-02) — Past 6-Hour BBC Catch-Up Picker (Touchscreen & Web) and Portrait Layout Fix
+* Zero-CORS Past 6-Hour BBC Schedule Cache (BbcSchedule.h, BbcSchedule.cpp): Captures up to 24 broadcast slots from the preceding ~6 hours during normal tune-time schedule lookup with zero extra TLS calls or audio interruption.
+* Touchscreen Catch-Up Programme List (RadioRewindScreen.h, RadioRewindScreen.cpp): Tapping the Station Card on a BBC stream opens the paginated past-programmes list (3 rows per page on 320x240 ILI9341, 4 rows per page on 480x320 ST7796S) alongside -30s, +30s, LIVE, and BACK buttons.
+* Web Portal Catch-Up Dropdown & Portrait Phone Fix (WebTftApi.cpp, WebTftHtml.h, PortalAssets.h): Adds a Catch-Up programme dropdown and Play button below the web rewind controls and fixes horizontal column overspill on narrow portrait phone screens.
+---
+
 ## Selecting Your Display Target (PlatformIO)
 
 Both the **2.8" ILI9341 (`320×240`)** and **4.0" ST7796S (`480×320`)** displays are supported from the same codebase without modifying source files or re-wiring GPIOs:
