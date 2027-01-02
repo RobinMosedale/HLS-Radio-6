@@ -3,17 +3,14 @@
 ![Unit](20261201_125412[1].jpg)
 ![Front Touchscreen UI](TouchScreen.jpg)
 
-A self-contained, SD-card-free Internet Radio built on the **ESP32-S3 N16R8** (16MB Flash + 8MB OPI PSRAM), combining a **PCM5102A** I2S stereo DAC with a 2.8" **ILI9341** (320×240) **XPT2046** resistive touchscreen.
-
----
-A self-contained, touchscreen Internet Radio powered by the ESP32-S3, engineered for reliability and effortless station discovery without external storage cards.
+A self-contained, SD-card-free Internet Radio built on the ESP32-S3 N16R8 (16MB Flash + 8MB OPI PSRAM), combining a PCM5102A I2S stereo DAC with dual-target support for 2.8" ILI9341 (320×240) and 4.0" ST7796S (480×320) SPI resistive touchscreens.
 
 ### Key Design Highlights
-
-- **Universal HLS & Standard Streaming (Including BBC Radio):** Decodes both segmented HTTP Live Streaming (`.m3u8` / AAC-LC) and continuous Shoutcast/Icecast streams (`MP3`, `AAC`, `OGG`, `FLAC`) via I2S DAC, unlocking full access to live BBC national, regional, and local radio alongside global broadcasters.
-- **Zero-SD-Card Architecture:** Eliminates fragile SD card readers and filesystem corruption by storing all 15 station presets, 10 Wi-Fi networks, volume, timezone, and touch calibration data directly in onboard NVRAM (NVS) flash, backed by full JSON export/import over Wi-Fi.
-- **Live Online Station Discovery & Non-Destructive Auditioning:** Queries live, up-to-date BBC HLS playlists and the global `radio-browser.info` directory directly from the built-in web portal—letting you search by country, genre, language, or codec, preview streams immediately without overwriting saved presets, and append favourites with one click.
-
+• Universal HLS & Standard Streaming (Including BBC Radio): Decodes both segmented HTTP Live Streaming (.m3u8 / AAC-LC) and continuous Shoutcast/Icecast streams (MP3, AAC, OGG, FLAC) via I2S DAC, unlocking full access to live BBC national, regional, and local radio alongside global broadcasters.
+• Gapless BBC HLS Rewind & Live/Next EPG Schedule: Includes a Core 1 local loopback playlist proxy (127.0.0.1:8088) enabling instant programme restart, ±30s scrubbing, and up to ~6 hours of behind-live timeshifting—paired with automatic current and "Next Up" programme titles (rms.api.bbc.co.uk) synchronized across both the touchscreen and web mirror.
+• Dual-Display Support & Per-Screen NVRAM Calibration: Supports both 320×240 (ILI9341) and 480×320 (ST7796S) panels over an identical 12-wire SPI harness via PlatformIO environment targets, storing independent 4-corner XPT2046 touch calibration matrices (cal_320 / cal_480) in NVS flash.
+• Zero-SD-Card NVRAM Architecture & Strongest-RSSI Wi-Fi Failover: Eliminates fragile SD card readers by storing all 15 station presets, 10 Wi-Fi profiles (ranked by peak RSSI at boot), volume, timezone, and calibration data directly in NVS flash, with full JSON backup/restore and browser-based Over-The-Air (OTA) firmware updates (/update).
+• Live Online Discovery, Non-Destructive Auditioning & Web Display Mirror: Searches live BBC HLS streams and the global radio-browser.info directory from a responsive web portal featuring a live replica of the TFT display, one-click stream auditioning without overwriting saved presets, and deterministic coprime loop scheduling for dropout-free audio.
 
 ## Core Acknowledgements & Upstream Libraries
 * **Audio & HLS Engine:** Built on Wolle's (`schreibfaul1`) **https://github.com/schreibfaul1/ESP32-MiniWebRadio** and **(https://github.com/schreibfaul1/ESP32-audioI2S)** libraries for native BBC HLS `.m3u8` playlist parsing, circular PSRAM buffering, and I2S decoding.
