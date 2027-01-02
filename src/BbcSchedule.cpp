@@ -12,8 +12,11 @@
 #define RMS_BUF_MAX_BYTES   524288
 #define RMS_READ_STALL_MS   2500
 #define RMS_RETRY_DELAY_MS  250
+#define CATCHUP_WINDOW_SEC  21300L
 
 static BbcProgInfo s_liveCache = {false, 0, 0, "", "", ""};
+static BbcCatchUpSlot s_cuSlots[BBC_CATCHUP_MAX_ITEMS];
+static size_t s_cuCount = 0;
 
 static bool extractServiceId(const char* liveUrl, char* outId, size_t maxLen) {
     const char* end = strstr(liveUrl, ".isml/");
@@ -47,7 +50,7 @@ static bool parseIsoUtc(const char* iso, time_t& outEpoch) {
     return (outEpoch > TIME_SYNC_MIN_EPOCH);
 }
 
-BbcProgInfo BbcSchedule::fetchProgrammeAt(const char* liveUrl, time_t targetUtc) {
+static BbcProgInfo queryRmsSchedule(const char* liveUrl, time_t targetUtc, bool saveCatchUp) {
     BbcProgInfo info = {false, 0, 0, "", "", ""};
     time_t nowUtc = time(nullptr);
     char svcId[BBC_SVC_ID_LEN];
@@ -86,14 +89,29 @@ BbcProgInfo BbcSchedule::fetchProgrammeAt(const char* liveUrl, time_t targetUtc)
     free(buf);
     if (err) return info;
 
+    if (saveCatchUp) s_cuCount = 0;
+    time_t minCuStart = nowUtc - CATCHUP_WINDOW_SEC;
     JsonArray arr = doc["data"].as<JsonArray>();
     for (size_t i = 0; i < arr.size(); i++) {
         JsonObject el = arr[i];
         time_t startUtc = 0, endUtc = 0;
-        if (parseIsoUtc(el["start"], startUtc) && parseIsoUtc(el["end"], endUtc) && targetUtc >= startUtc && targetUtc < endUtc && nowUtc >= startUtc) {
+        if (!parseIsoUtc(el["start"], startUtc) || !parseIsoUtc(el["end"], endUtc)) continue;
+        const char* tit = el["programme"]["titles"]["primary"] | "BBC Programme";
+
+        if (saveCatchUp && startUtc >= minCuStart && startUtc <= nowUtc) {
+            if (s_cuCount >= BBC_CATCHUP_MAX_ITEMS) {
+                memmove(s_cuSlots, s_cuSlots + 1, (BBC_CATCHUP_MAX_ITEMS - 1) * sizeof(BbcCatchUpSlot));
+                s_cuCount = BBC_CATCHUP_MAX_ITEMS - 1;
+            }
+            s_cuSlots[s_cuCount].startUtc = startUtc;
+            strlcpy(s_cuSlots[s_cuCount].title, tit, sizeof(s_cuSlots[s_cuCount].title));
+            s_cuCount++;
+        }
+
+        if (!info.valid && targetUtc >= startUtc && targetUtc < endUtc && nowUtc >= startUtc) {
             info.elapsedFromStartSec = (uint32_t)(nowUtc - startUtc);
             info.endUtc = endUtc;
-            strlcpy(info.title, el["programme"]["titles"]["primary"] | "BBC Programme", sizeof(info.title));
+            strlcpy(info.title, tit, sizeof(info.title));
             if (i + 1 < arr.size()) {
                 JsonObject nxt = arr[i + 1];
                 const char* nStart = nxt["start"] | "";
@@ -101,10 +119,13 @@ BbcProgInfo BbcSchedule::fetchProgrammeAt(const char* liveUrl, time_t targetUtc)
                 if (strlen(nStart) >= 16) snprintf(info.nextTime, sizeof(info.nextTime), "%.5s", nStart + 11);
             }
             info.valid = true;
-            break;
         }
     }
     return info;
+}
+
+BbcProgInfo BbcSchedule::fetchProgrammeAt(const char* liveUrl, time_t targetUtc) {
+    return queryRmsSchedule(liveUrl, targetUtc, false);
 }
 
 void BbcSchedule::refreshLiveCache(const char* liveUrl) {
@@ -112,7 +133,7 @@ void BbcSchedule::refreshLiveCache(const char* liveUrl) {
     if (!liveUrl || !strstr(liveUrl, ".norewind.m3u8")) return;
     for (int attempt = 0; attempt < 2 && !s_liveCache.valid; attempt++) {
         if (attempt > 0) delay(RMS_RETRY_DELAY_MS);
-        s_liveCache = fetchProgrammeAt(liveUrl, time(nullptr));
+        s_liveCache = queryRmsSchedule(liveUrl, time(nullptr), true);
     }
 }
 
@@ -127,5 +148,12 @@ bool BbcSchedule::advanceOnRollover() {
 }
 
 const BbcProgInfo& BbcSchedule::getCachedLive() { return s_liveCache; }
-void BbcSchedule::clearCache() { s_liveCache = {false, 0, 0, "", "", ""}; }
+size_t BbcSchedule::getCatchUpSlots(const BbcCatchUpSlot** outSlots) {
+    if (outSlots) *outSlots = s_cuSlots;
+    return s_cuCount;
+}
+void BbcSchedule::clearCache() {
+    s_liveCache = {false, 0, 0, "", "", ""};
+    s_cuCount = 0;
+}
 // END OF FILE

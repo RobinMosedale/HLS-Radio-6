@@ -51,6 +51,17 @@ void WebTftApi::registerRoutes(WebServer& server, RadioConfig& cfg) {
         doc["rwSec"]   = rw.offsetSec;
         doc["rwTit"]   = rw.progTitle;
 
+        JsonArray cuArr = doc["cu"].to<JsonArray>();
+        if (rwAvail) {
+            const BbcCatchUpSlot* slots = nullptr;
+            size_t cnt = BbcSchedule::getCatchUpSlots(&slots);
+            for (size_t i = cnt; i > 0; i--) {
+                JsonObject o = cuArr.add<JsonObject>();
+                o["st"] = (long)slots[i - 1].startUtc;
+                o["tit"] = slots[i - 1].title;
+            }
+        }
+
         JsonArray favs = doc["favs"].to<JsonArray>();
         for (int i = 0; i < MAX_FAVOURITES; i++) favs.add(cfg.getFavourite(i).name);
         String out;
@@ -73,6 +84,7 @@ void WebTftApi::registerRoutes(WebServer& server, RadioConfig& cfg) {
         else if (cmd == "tz") { cfg.setTimezoneIndex((cfg.getTimezoneIndex() + 1) % cfg.getTimezoneCount()); if (s_ui) s_ui->drawCurrentScreen(); }
         else if (cmd == "rw_prog") BbcRewind::trigger(true, 0, 0);
         else if (cmd == "rw_nudge") BbcRewind::trigger(false, 0, val);
+        else if (cmd == "rw_sec") BbcRewind::trigger(false, (uint32_t)constrain(val, 0, REWIND_MAX_OFFSET_SEC), 0);
         else if (cmd == "rw_live") BbcRewind::trigger(false, 0, 0);
         else if (cmd == "cal") s_calPending = true;
         else if (cmd == "beacon") s_beaconPending = true;
